@@ -1,0 +1,1406 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>3秒イメージ英会話トレーナー</title>
+<style>
+  :root{
+    --bg:#e8f2fb; --card:#ffffff; --ink:#17324a; --sub:#5b7488;
+    --accent:#ff6a45; --accent-ink:#ffffff; --teal:#0e9b8a; --teal-soft:#dff5f1;
+    --tile:#ffffff; --tile-border:#bcd6ea; --slot:#f2f8fd; --danger:#e23b3b;
+    --gold:#f5a623; --shadow:0 6px 18px rgba(23,50,74,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1b29; --card:#16283a; --ink:#eaf4fc; --sub:#9db8cc;
+      --accent:#ff7a57; --teal:#2cc4ae; --teal-soft:#123b38;
+      --tile:#1c344c; --tile-border:#33536f; --slot:#122636; --danger:#ff6b6b;
+      --shadow:0 6px 18px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  }
+  .app{
+    max-width:430px;margin:0 auto;height:100%;height:100dvh;max-height:100dvh;
+    display:flex;flex-direction:column;gap:7px;position:relative;
+    padding:10px 14px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    /* 画面が短い端末でもタイルや下部ボタンを切り取らず、全体を少しスクロールできるようにする */
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+  }
+  .app::-webkit-scrollbar{display:none}
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;gap:8px}
+  .score{font-weight:800;font-size:15px;background:var(--card);border-radius:999px;padding:7px 12px;box-shadow:var(--shadow);white-space:nowrap}
+  .score .streak{color:var(--accent)}
+  .spacer{flex:1}
+  .icon-btn{
+    min-height:40px;min-width:40px;border:none;border-radius:999px;background:var(--card);
+    color:var(--ink);font-size:17px;cursor:pointer;box-shadow:var(--shadow);padding:6px 10px;
+    font-family:inherit;font-weight:700;
+  }
+  .icon-btn:active{transform:scale(.96)}
+  .dl-btn{font-size:12.5px;color:var(--teal)}
+  /* ---------- timer row ---------- */
+  .timer-row{display:flex;align-items:center;gap:10px}
+  .seg{display:flex;background:var(--card);border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+  .seg button{
+    border:none;background:transparent;color:var(--sub);font-family:inherit;font-weight:800;
+    font-size:14px;min-height:36px;padding:4px 13px;border-radius:999px;cursor:pointer;
+  }
+  .seg button.on{background:var(--teal);color:#fff}
+  .clock{margin-left:auto;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+  .clock small{font-size:13px;font-weight:700;color:var(--sub)}
+  .clock.over{color:var(--danger)}
+  .bar{height:8px;border-radius:99px;background:var(--card);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.08)}
+  .bar>i{display:block;height:100%;width:100%;background:var(--teal);border-radius:99px;transition:width .1s linear}
+  .bar>i.over{background:var(--danger)}
+  /* ---------- scene ---------- */
+  .scene{
+    background:var(--card);border-radius:22px;box-shadow:var(--shadow);
+    padding:10px 14px 12px;text-align:center;position:relative;
+  }
+  .verb-tag{
+    position:absolute;top:10px;left:12px;background:var(--teal-soft);color:var(--teal);
+    font-weight:900;font-size:13px;border-radius:999px;padding:3px 11px;letter-spacing:.04em;
+  }
+  .src-tag{position:absolute;top:10px;right:12px;font-size:11px;color:var(--sub);font-weight:700}
+  .scene-svg{width:min(100%,322px);aspect-ratio:12/5;margin:14px auto 0;border-radius:16px;overflow:hidden;background:#e3f2fd}
+  .scene-svg svg{display:block;width:100%;height:100%}
+  .scene-svg .motion{animation:nudge 1s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+  .scene-svg .pulse{transform-origin:center;transform-box:fill-box;animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}30%{transform:scale(1.12)}45%{transform:scale(1.04)}}
+  .scene-svg .shiver{animation:shiver .28s linear infinite}
+  @keyframes shiver{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  @media (prefers-reduced-motion: reduce){.scene-svg .motion,.scene-svg .pulse,.scene-svg .shiver{animation:none}}
+  .jp{font-size:19px;font-weight:800;line-height:1.45;margin-top:2px}
+  .hint{font-size:12px;color:var(--sub);font-weight:700;margin-top:2px}
+  /* ---------- built sentence ---------- */
+  .built{
+    min-height:58px;background:var(--slot);border:2px dashed var(--tile-border);border-radius:16px;
+    display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;
+  }
+  .built .placeholder{color:var(--sub);font-size:13.5px;font-weight:700}
+  .built button{
+    min-height:40px;border:none;border-radius:11px;background:var(--teal);color:#fff;
+    font-family:inherit;font-size:18px;font-weight:800;padding:5px 13px;cursor:pointer;
+  }
+  .built.shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .msg{min-height:20px;text-align:center;font-weight:800;font-size:15px;color:var(--danger)}
+  .msg.good{color:var(--teal)}
+  /* ---------- tiles ---------- */
+  .app>*{flex-shrink:0}
+  /* タイル欄は内容の高さより縮めない（上下が見切れる原因だった固定高さ＋内部スクロールを廃止） */
+  .tiles{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;align-content:center;flex:1 0 auto;overflow:visible;padding:6px 2px}
+  .tile{
+    min-height:54px;min-width:64px;padding:8px 16px;border-radius:15px;cursor:pointer;
+    background:var(--tile);color:var(--ink);border:2px solid var(--tile-border);
+    border-bottom-width:5px;font-family:inherit;font-size:19px;font-weight:800;
+    transition:transform .08s,opacity .15s;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+  }
+  .tile:active{transform:translateY(3px);border-bottom-width:2px}
+  .tile.used{opacity:.18;pointer-events:none;transform:scale(.94)}
+  /* ---------- bottom actions ---------- */
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .act{
+    min-height:52px;border:none;border-radius:15px;cursor:pointer;font-family:inherit;
+    font-size:15.5px;font-weight:900;padding:8px 6px;
+  }
+  .act:active{transform:scale(.98)}
+  .act.listen{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+  .act.fetch{background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow)}
+  .act.fetch:disabled{opacity:.55}
+  .actions,.sub-actions{position:relative;z-index:3}
+  .sub-actions{display:flex;justify-content:center;gap:6px}
+  .link-btn{
+    flex:1 1 0;border:none;background:none;color:var(--sub);font-family:inherit;font-weight:800;
+    font-size:14.5px;min-height:48px;padding:12px 4px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;
+    touch-action:manipulation;position:relative;z-index:3;
+  }
+  .link-btn:active{color:var(--teal)}
+  /* ---------- result sheet ---------- */
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;background:var(--card);border-radius:24px 24px 0 0;
+    box-shadow:0 -10px 34px rgba(0,0,0,.22);padding:18px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:none;z-index:5;text-align:center;max-height:92dvh;overflow-y:auto;
+  }
+  .sheet.show{display:block;animation:sheetUp .32s cubic-bezier(.2,.9,.3,1.1)}
+  @keyframes sheetUp{from{transform:translateY(60%);opacity:.4}to{transform:translateY(0);opacity:1}}
+  .sheet .verdict{font-size:24px;font-weight:900}
+  .sheet .verdict .time{color:var(--teal);font-size:17px}
+  .sheet .verdict .time.over{color:var(--danger)}
+  .sheet .answer{font-size:23px;font-weight:900;line-height:1.5;margin:8px 0 2px}
+  .sheet .answer .aw{border-radius:7px;padding:1px 3px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:default}
+  .sheet .answer .aw.verb{background:#ffe3d3;color:#e65100;box-shadow:inset 0 -3px 0 var(--accent)}
+  @media (prefers-color-scheme: dark){.sheet .answer .aw.verb{background:#4a2c1c;color:#ffb08a}}
+  .sheet .answer-jp{color:var(--sub);font-weight:700;font-size:14.5px}
+  .parts{margin:13px 0 2px;text-align:left}
+  .parts h3{margin:0 0 7px;font-size:14px;font-weight:900;color:var(--teal)}
+  .part{display:flex;align-items:baseline;gap:8px;padding:6px 10px;border-radius:11px;background:var(--slot);margin-bottom:6px;font-size:14.5px;line-height:1.5}
+  .part .en{font-weight:900;white-space:nowrap}
+  .part .en.verb{color:#e65100}
+  @media (prefers-color-scheme: dark){.part .en.verb{color:#ffb08a}}
+  .part .eq{color:var(--sub);font-weight:800}
+  .part .ja{font-weight:700}
+  .part .role{margin-left:auto;flex-shrink:0;font-size:11.5px;font-weight:800;color:var(--teal);background:var(--teal-soft);border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .tip{
+    position:fixed;z-index:30;max-width:min(260px,calc(100vw - 24px));pointer-events:none;overflow-wrap:anywhere;
+    background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;
+    font-size:14px;font-weight:800;line-height:1.45;text-align:center;
+    box-shadow:0 8px 22px rgba(0,0,0,.3);opacity:0;transform:translate(-50%,-100%) scale(.92);
+    transition:opacity .15s,transform .15s;
+  }
+  .tip.show{opacity:1;transform:translate(-50%,-100%) scale(1)}
+  .tip .w{color:var(--gold)}
+  .tip::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border:7px solid transparent;border-bottom:none;border-top-color:var(--ink)}
+  .tip.below{transform:translate(-50%,0) scale(.92)}
+  .tip.below.show{transform:translate(-50%,0) scale(1)}
+  .tip.below::after{bottom:auto;top:-6px;border:7px solid transparent;border-top:none;border-bottom-color:var(--ink)}
+  .core{
+    background:var(--teal-soft);border-radius:15px;padding:11px 14px;margin:13px 0;text-align:left;
+    font-size:14.5px;line-height:1.65;font-weight:600;
+  }
+  .core b{color:var(--teal)}
+  .sheet .row{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+  .sheet .listen2{background:var(--slot);color:var(--ink)}
+  .sheet .next{background:var(--teal);color:#fff}
+  .scrim{position:fixed;inset:0;background:rgba(10,25,40,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:4}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .toast{
+    position:fixed;top:12px;left:50%;transform:translate(-50%,-8px);z-index:9;
+    background:var(--ink);color:var(--bg);font-size:13px;font-weight:800;line-height:1.5;
+    border-radius:13px;padding:10px 14px;max-width:88%;text-align:center;
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  /* ---------- 単語数が多い問題：全体を詰めて全タイルを見せる ---------- */
+  .app.compact,.app.dense{gap:6px;padding-top:8px}
+  .app.compact .score,.app.dense .score{padding:5px 10px;font-size:14px}
+  .app.compact .icon-btn,.app.dense .icon-btn{min-height:36px}
+  .app.compact .seg button,.app.dense .seg button{min-height:32px}
+  .app.compact .clock,.app.dense .clock{font-size:22px}
+  .app.compact .scene,.app.dense .scene{padding:6px 12px 8px}
+  .app.compact .scene-svg{width:min(100%,282px)}
+  .app.dense .scene-svg{width:min(100%,246px)}
+  .app.compact .jp,.app.dense .jp{font-size:16.5px}
+  .app.dense .hint{display:none}
+  .app.compact .built,.app.dense .built{min-height:46px;padding:6px 8px;gap:6px}
+  .app.compact .built button,.app.dense .built button{min-height:34px;font-size:16px;padding:4px 10px}
+  .app.compact .msg,.app.dense .msg{min-height:18px;font-size:13.5px}
+  .app.compact .tiles,.app.dense .tiles{gap:7px}
+  .app.compact .tile,.app.dense .tile{min-height:50px;min-width:56px;padding:6px 12px;font-size:17px}
+  .app.dense .tile{min-width:52px;padding:6px 10px;font-size:16px}
+  .app.compact .act,.app.dense .act{min-height:48px}
+  @media (max-width:480px){
+    .scene-svg{width:min(100%,292px)}
+    .built{min-height:50px}
+    .msg{min-height:18px}
+  }
+  /* 縦が短いスマホ：イラストをコンパクトにしてタイル全行と下部ボタンが収まるようにする */
+  @media (max-height:760px){
+    .app{gap:6px;padding-top:8px}
+    .scene-svg,.app.compact .scene-svg{width:min(100%,262px)}
+    .app.dense .scene-svg{width:min(100%,232px)}
+    .jp{font-size:17px}
+    .built{min-height:48px}
+    .tile{min-height:50px;font-size:17px}
+    .act{min-height:48px}
+  }
+  @media (max-height:700px){
+    .scene{padding:7px 12px 9px}
+    .scene-svg,.app.compact .scene-svg,.app.dense .scene-svg{width:min(100%,232px)}
+    .jp,.app.compact .jp,.app.dense .jp{font-size:16px}
+    .hint{display:none}
+    .built,.app.compact .built,.app.dense .built{min-height:46px}
+    .msg{min-height:17px}
+    .link-btn{min-height:46px;padding:10px 4px}
+  }
+  @media (max-height:620px){
+    .score{padding:5px 10px;font-size:14px}
+    .icon-btn{min-height:36px}
+    .seg button{min-height:32px}
+    .clock{font-size:21px}
+    .scene{padding:6px 10px 8px}
+    .scene-svg,.app.compact .scene-svg,.app.dense .scene-svg{width:min(100%,204px);margin-top:12px}
+    .jp,.app.compact .jp,.app.dense .jp{font-size:15.5px}
+    .built,.app.compact .built,.app.dense .built{min-height:44px;padding:5px 8px}
+    .built button{min-height:34px;font-size:16px}
+    .msg{min-height:16px;font-size:13px}
+    .tiles{gap:6px;padding:4px 2px}
+    .tile,.app.compact .tile,.app.dense .tile{min-height:50px;min-width:50px;padding:6px 10px;font-size:16px}
+    .act,.app.compact .act,.app.dense .act{min-height:46px}
+    .link-btn{min-height:44px;padding:9px 4px}
+  }
+  @media (max-height:540px){
+    .scene-svg,.app.compact .scene-svg,.app.dense .scene-svg{width:min(100%,176px)}
+    .built,.app.compact .built,.app.dense .built{min-height:40px}
+    .act,.app.compact .act,.app.dense .act{min-height:44px}
+    .link-btn{min-height:42px;padding:8px 4px}
+  }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <div class="topbar">
+    <div class="score">⭐ <span id="score">0</span>問正解　<span class="streak">🔥<span id="streak">0</span>連続</span></div>
+    <div class="spacer"></div>
+    <button class="icon-btn dl-btn" id="dlBtn" title="このアプリをHTMLファイルとして保存して、ブラウザで開けます">⬇ HTML保存</button>
+    <button class="icon-btn" id="muteBtn" aria-label="音声のオン・オフ">🔊</button>
+  </div>
+
+  <div class="timer-row">
+    <div class="seg" id="seg" role="group" aria-label="目標タイム">
+      <button data-sec="3" class="on">3秒</button>
+      <button data-sec="5">5秒</button>
+      <button data-sec="0">制限なし</button>
+    </div>
+    <div class="clock" id="clock">0.0<small>秒</small></div>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+
+  <section class="scene">
+    <span class="verb-tag" id="verbTag">go</span>
+    <span class="src-tag" id="srcTag">内蔵30問</span>
+    <div class="scene-svg" id="sceneSvg" aria-hidden="true"></div>
+    <div class="jp" id="jpText"></div>
+    <div class="hint">イラストをイメージして言ってみよう（長押しで意味）</div>
+  </section>
+
+  <div class="built" id="built"></div>
+  <div class="msg" id="msg"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="actions">
+    <button class="act listen" id="listenBtn">🔈 音声を聞く</button>
+    <button class="act fetch" id="fetchBtn">🌐 新しい問題を取得</button>
+  </div>
+  <div class="sub-actions">
+    <button type="button" class="link-btn" id="undoBtn">← 1つ戻す</button>
+    <button type="button" class="link-btn" id="giveupBtn">答えを見る</button>
+    <button type="button" class="link-btn" id="skipBtn">次の問題へ →</button>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" aria-live="polite">
+    <div class="verdict" id="verdict"></div>
+    <div class="answer" id="answerText"></div>
+    <div class="answer-jp" id="answerJp"></div>
+    <div class="parts" id="partsBox"></div>
+    <div class="core" id="coreText"></div>
+    <div class="row">
+      <button class="act listen2" id="listenBtn2">🔈 もう一度聞く</button>
+      <button class="act next" id="nextBtn">次の問題 →</button>
+    </div>
+  </section>
+  <div class="tip" id="tip" role="status"></div>
+</main>
+
+<script>
+"use strict";
+/* ================= 内蔵30問（go / get / put / take / have） ================= */
+var CORE = {
+  go:   "<b>go のコアイメージ</b>：今いる場所から離れて、目的地へ向かって進んでいく動き。視点は「出発点」にある。",
+  get:  "<b>get のコアイメージ</b>：手に入れる・届く。モノや状態が自分のところへやって来て、自分のものになる感じ。",
+  put:  "<b>put のコアイメージ</b>：モノをある場所にポンッと移動させて置く。置いたあとの「位置」がポイント。",
+  take: "<b>take のコアイメージ</b>：自分の手でつかんで、自分の側へ引き取る・連れていく動き。",
+  have: "<b>have のコアイメージ</b>：自分の範囲の中に持っている・抱えている状態。モノでも予定でも体調でも使える。"
+};
+var QUESTIONS = [
+  /* go */
+  {verb:"go", jp:"バスで学校へ行きます。", en:"I go to school by bus"},
+  {verb:"go", jp:"公園へ行こう！", en:"Let's go to the park"},
+  {verb:"go", jp:"もう行かなきゃ。", en:"I have to go now"},
+  {verb:"go", jp:"まっすぐ行って、左に曲がって。", en:"Go straight and turn left"},
+  {verb:"go", jp:"昨日、買い物に行きました。", en:"We went shopping yesterday"},
+  {verb:"go", jp:"このバスは駅へ行きますか？", en:"Does this bus go to the station", q:true},
+  /* get */
+  {verb:"get", jp:"私は6時に起きます。", en:"I get up at six"},
+  {verb:"get", jp:"コーヒーをもらえますか？", en:"Can I get a coffee", q:true},
+  {verb:"get", jp:"彼女からプレゼントをもらいました。", en:"I got a present from her"},
+  {verb:"get", jp:"水を持ってきてくれる？", en:"Please get me some water"},
+  {verb:"get", jp:"寒くなってきた。", en:"It is getting cold"},
+  {verb:"get", jp:"私は7時に家に着きます。", en:"I get home at seven"},
+  /* put */
+  {verb:"put", jp:"本を机の上に置いて。", en:"Put the book on the desk"},
+  {verb:"put", jp:"スマホをかばんに入れて。", en:"Put your phone in your bag"},
+  {verb:"put", jp:"靴を履いて。", en:"Put on your shoes"},
+  {verb:"put", jp:"牛乳を冷蔵庫に入れて。", en:"Put the milk in the fridge"},
+  {verb:"put", jp:"それをここに置いてください。", en:"Please put it here"},
+  {verb:"put", jp:"両手を上げて。", en:"Put your hands up"},
+  /* take */
+  {verb:"take", jp:"傘を持っていって。", en:"Take an umbrella with you"},
+  {verb:"take", jp:"私の写真を撮って。", en:"Take a picture of me"},
+  {verb:"take", jp:"どうぞ座ってください。", en:"Please take a seat"},
+  {verb:"take", jp:"電車で東京へ行きます。", en:"Take the train to Tokyo"},
+  {verb:"take", jp:"10分かかります。", en:"It takes ten minutes"},
+  {verb:"take", jp:"コートを脱いで。", en:"Take off your coat"},
+  /* have */
+  {verb:"have", jp:"質問があります。", en:"I have a question"},
+  {verb:"have", jp:"ペンを持っていますか？", en:"Do you have a pen", q:true},
+  {verb:"have", jp:"私は7時に朝ごはんを食べます。", en:"I have breakfast at seven"},
+  {verb:"have", jp:"よい一日を！", en:"Have a nice day"},
+  {verb:"have", jp:"頭が痛いです。", en:"I have a headache"},
+  {verb:"have", jp:"彼女は長い髪をしています。", en:"She has long hair"}
+];
+var DUMMY_POOL = ["yesterday","always","very","quickly","tomorrow","really","sometimes","here","there","please","today","again","now","soon","often","never","together","first","later","already"];
+
+/* ================= 動詞辞書・単語辞書 ================= */
+var VERB_INFO = {
+  go:"行く",come:"来る",get:"手に入れる・なる",put:"置く・入れる",take:"取る・持っていく",have:"持っている・ある",
+  feel:"感じる",see:"見る・見える",look:"見る",watch:"見る・観る",listen:"聞く",hear:"聞こえる",speak:"話す",talk:"話す",say:"言う",tell:"伝える",ask:"尋ねる・頼む",answer:"答える",
+  eat:"食べる",drink:"飲む",cook:"料理する",make:"作る",buy:"買う",sell:"売る",give:"与える",receive:"受け取る",find:"見つける",lose:"失くす",keep:"保つ・持ち続ける",
+  run:"走る",walk:"歩く",swim:"泳ぐ",jump:"跳ぶ",fly:"飛ぶ",drive:"運転する",ride:"乗る",sit:"座る",stand:"立つ",sleep:"眠る",wake:"目覚める",wait:"待つ",stop:"止まる・止める",start:"始める・始まる",finish:"終える",begin:"始める",
+  read:"読む",write:"書く",study:"勉強する",learn:"学ぶ",teach:"教える",know:"知っている",think:"考える・思う",remember:"覚えている",forget:"忘れる",understand:"理解する",believe:"信じる",hope:"望む",wish:"願う",want:"欲しい・したい",need:"必要とする",like:"好きである",love:"愛する・大好きである",hate:"嫌う",enjoy:"楽しむ",
+  play:"遊ぶ・演奏する",sing:"歌う",dance:"踊る",smile:"ほほ笑む",laugh:"笑う",cry:"泣く",help:"手伝う",work:"働く",live:"住む・生きる",stay:"滞在する・とどまる",visit:"訪れる",meet:"会う",call:"呼ぶ・電話する",send:"送る",bring:"持ってくる",carry:"運ぶ",open:"開ける",close:"閉める",use:"使う",try:"試す・努力する",win:"勝つ",show:"見せる",pay:"払う",spend:"費やす・過ごす",grow:"育つ・成長する",become:"〜になる",change:"変わる・変える",move:"動く・引っ越す",leave:"去る・出発する",arrive:"到着する",return:"戻る・返す",follow:"ついて行く",join:"参加する",choose:"選ぶ",decide:"決める",happen:"起こる",seem:"〜のように見える",rain:"雨が降る",snow:"雪が降る",shine:"輝く",fall:"落ちる",break:"壊れる・壊す",build:"建てる",draw:"描く",wear:"着ている",wash:"洗う",clean:"掃除する",cut:"切る",catch:"捕まえる",throw:"投げる",kick:"蹴る",hit:"打つ",beat:"打つ・鼓動する",hurt:"痛む・傷つける",die:"死ぬ",born:"生まれる",marry:"結婚する",travel:"旅行する",climb:"登る",push:"押す",pull:"引く",turn:"曲がる・回す",cross:"渡る",pass:"通る・合格する",reach:"着く・届く",touch:"触る",hold:"持つ・抱える",drop:"落とす",pick:"摘む・拾う",shake:"振る・震える",shine2:"輝く"
+};
+var IRREG = {went:"go",gone:"go",came:"come",got:"get",gotten:"get",took:"take",taken:"take",had:"have",has:"have",felt:"feel",saw:"see",seen:"see",heard:"hear",spoke:"speak",spoken:"speak",said:"say",told:"tell",ate:"eat",eaten:"eat",drank:"drink",made:"make",bought:"buy",sold:"sell",gave:"give",given:"give",found:"find",lost:"lose",kept:"keep",ran:"run",swam:"swim",flew:"fly",drove:"drive",rode:"ride",sat:"sit",stood:"stand",slept:"sleep",woke:"wake",wrote:"write",written:"write",read:"read",taught:"teach",knew:"know",known:"know",thought:"think",forgot:"forget",understood:"understand",sang:"sing",met:"meet",sent:"send",brought:"bring",won:"win",paid:"pay",spent:"spend",grew:"grow",became:"become",left:"leave",fell:"fall",broke:"break",built:"build",drew:"draw",wore:"wear",caught:"catch",threw:"throw",hit:"hit",beat:"beat",hurt:"hurt",chose:"choose",shook:"shake",began:"begin",does:"do",did:"do",done:"do",is:"be",are:"be",was:"be",were:"be",am:"be",been:"be"};
+VERB_INFO["do"]="する"; VERB_INFO["be"]="〜である・いる";
+var AUX = {do:1,does:1,did:1,can:1,could:1,will:1,would:1,shall:1,should:1,may:1,might:1,must:1,is:1,are:1,was:1,were:1,am:1,be:1,been:1};
+var WORD_JA = {
+  i:"私",you:"あなた",he:"彼は",she:"彼女は",we:"私たちは",they:"彼らは",it:"それは",me:"私を・私に",him:"彼を",her:"彼女を・彼女の",us:"私たちを",them:"彼らを",
+  my:"私の",your:"あなたの",his:"彼の",our:"私たちの",their:"彼らの",this:"この",that:"あの・その",these:"これらの",those:"あれらの",
+  the:"その",a:"ある・1つの",an:"ある・1つの",some:"いくらかの",any:"何か・いくらか",no:"〜ない",every:"すべての",each:"それぞれの",all:"すべての",many:"たくさんの",much:"たくさんの",more:"もっと",most:"最も",very:"とても",really:"本当に",so:"とても・だから",too:"〜も・あまりに",quite:"かなり",just:"ちょうど・ただ",only:"〜だけ",also:"〜もまた",still:"まだ",already:"もう・すでに",always:"いつも",often:"よく・しばしば",sometimes:"ときどき",usually:"たいてい",never:"決して〜ない",again:"再び",now:"今",then:"そのとき・それから",today:"今日",tomorrow:"明日",yesterday:"昨日",tonight:"今夜",here:"ここに",there:"そこに",where:"どこ",when:"いつ",why:"なぜ",how:"どのように",what:"何",who:"誰",which:"どちら・どの",
+  and:"そして",but:"しかし",or:"または",because:"なぜなら",if:"もし〜なら",please:"どうぞ・お願いします","let's":"〜しましょう",yes:"はい",not:"〜ない","don't":"〜しない","can't":"〜できない","won't":"〜しないだろう",
+  to:"〜へ・〜に",at:"〜に・〜で",in:"〜の中に・〜に",on:"〜の上に・〜に",by:"〜で・〜によって",from:"〜から",with:"〜と一緒に・〜で",without:"〜なしで",for:"〜のために・〜の間",of:"〜の",about:"〜について",after:"〜の後に",before:"〜の前に",under:"〜の下に",over:"〜の上に・越えて",into:"〜の中へ",out:"外へ",up:"上へ",down:"下へ",off:"離れて・脱いで",near:"〜の近くに",between:"〜の間に",through:"〜を通って",during:"〜の間に",until:"〜まで",since:"〜以来",against:"〜に反して",along:"〜に沿って",around:"〜の周りに",behind:"〜の後ろに",beside:"〜のそばに",
+  can:"〜できる",could:"〜できた・〜できる",will:"〜するだろう",would:"〜だろう・〜したい",should:"〜すべきである",must:"〜しなければならない",may:"〜かもしれない",might:"〜かもしれない",do:"する",does:"する",did:"した",is:"〜である・いる",are:"〜である・いる",was:"〜だった",were:"〜だった",am:"〜である",
+  school:"学校",bus:"バス",park:"公園",station:"駅",home:"家",house:"家",room:"部屋",door:"ドア",key:"鍵",garden:"庭",shop:"店",store:"店",market:"市場",hospital:"病院",office:"事務所",library:"図書館",city:"都市",town:"町",village:"村",country:"国・田舎",world:"世界",sea:"海",beach:"浜辺",mountain:"山",river:"川",lake:"湖",forest:"森",tree:"木",flower:"花",sky:"空",sun:"太陽",moon:"月",star:"星",rain:"雨",snow:"雪",wind:"風",cloud:"雲",weather:"天気",morning:"朝",afternoon:"午後",evening:"夕方",night:"夜",day:"日・昼",week:"週",month:"月",year:"年",time:"時間・時刻",hour:"時間",minute:"分",minutes:"分",second:"秒",clock:"時計",watch:"腕時計",
+  coffee:"コーヒー",tea:"お茶",water:"水",milk:"牛乳",juice:"ジュース",beer:"ビール",wine:"ワイン",food:"食べ物",rice:"ご飯・米",bread:"パン",cake:"ケーキ",apple:"りんご",banana:"バナナ",orange:"オレンジ",egg:"卵",fish:"魚",meat:"肉",breakfast:"朝ごはん",lunch:"昼ごはん",dinner:"夕ごはん",fruit:"果物",vegetable:"野菜",
+  book:"本",pen:"ペン",pencil:"鉛筆",paper:"紙",letter:"手紙",phone:"電話・スマホ",computer:"コンピュータ",camera:"カメラ",picture:"絵・写真",photo:"写真",music:"音楽",song:"歌",movie:"映画",game:"ゲーム",money:"お金",bag:"かばん",hat:"帽子",shoe:"靴",shoes:"靴",coat:"コート",shirt:"シャツ",dress:"ドレス・服",glasses:"眼鏡",umbrella:"傘",present:"プレゼント",gift:"贈り物",question:"質問",answer:"答え",problem:"問題",idea:"考え・アイデア",name:"名前",word:"単語・言葉",language:"言語",english:"英語",japanese:"日本語",japan:"日本",tokyo:"東京",car:"車",train:"電車",bicycle:"自転車",bike:"自転車",plane:"飛行機",ship:"船",road:"道",street:"通り",bridge:"橋",desk:"机",table:"テーブル",chair:"椅子",bed:"ベッド",fridge:"冷蔵庫",hand:"手",hands:"両手",head:"頭",heart:"心臓・心",eye:"目",eyes:"目",hair:"髪",face:"顔",body:"体",foot:"足",feet:"足",dog:"犬",cat:"猫",bird:"鳥",horse:"馬",
+  friend:"友達",mother:"母",father:"父",sister:"姉妹",brother:"兄弟",baby:"赤ちゃん",child:"子ども",children:"子どもたち",man:"男性",woman:"女性",girl:"少女",boy:"少年",teacher:"先生",student:"学生",family:"家族",people:"人々",person:"人",
+  good:"良い",bad:"悪い",big:"大きい",small:"小さい",new:"新しい",old:"古い・年老いた",young:"若い",hot:"暑い・熱い",cold:"寒い・冷たい",warm:"暖かい",cool:"涼しい",happy:"幸せな",sad:"悲しい",angry:"怒っている",tired:"疲れている",busy:"忙しい",free:"自由な・暇な",easy:"簡単な",difficult:"難しい",hard:"難しい・硬い",fast:"速い",slow:"遅い",beautiful:"美しい",pretty:"かわいい・きれいな",nice:"素敵な",kind:"親切な",strong:"強い",weak:"弱い",hungry:"お腹が空いている",thirsty:"喉が渇いている",sick:"病気の",healthy:"健康な",safe:"安全な",dangerous:"危険な",important:"重要な",famous:"有名な",popular:"人気のある",interesting:"面白い",fun:"楽しい",delicious:"おいしい",sweet:"甘い",clean:"きれいな",dirty:"汚い",long:"長い",short:"短い",high:"高い",low:"低い",early:"早い",late:"遅い",right:"正しい・右",left:"左",straight:"まっすぐ",violently:"激しく",quickly:"素早く",slowly:"ゆっくり",carefully:"注意深く",well:"上手に・よく",together:"一緒に",alone:"一人で",first:"最初に・第一の",later:"後で",soon:"すぐに",far:"遠く",nearly:"ほとんど",almost:"ほとんど",probably:"おそらく",maybe:"たぶん",certainly:"確かに",
+  shopping:"買い物",headache:"頭痛",seat:"席",picture2:"写真",six:"6",seven:"7",eight:"8",nine:"9",ten:"10",one:"1・1つ",two:"2",three:"3",four:"4",five:"5",eleven:"11",twelve:"12",hundred:"100",thousand:"1000",birthday:"誕生日",party:"パーティー",holiday:"休日",trip:"旅行",travel:"旅行",work:"仕事",job:"仕事",class:"授業・クラス",lesson:"レッスン",test:"テスト",exam:"試験",homework:"宿題",story:"物語",news:"ニュース",life:"人生・生活",love:"愛",dream:"夢",hope:"希望",thing:"もの・こと",place:"場所",way:"方法・道",part:"部分",kind2:"種類",example:"例",reason:"理由",result:"結果",change:"変化",voice:"声",sound:"音",color:"色",red:"赤い",blue:"青い",green:"緑の",white:"白い",black:"黒い",yellow:"黄色い",pink:"ピンクの",brown:"茶色の",
+  yesterday2:"昨日",tomorrow2:"明日",welcome:"ようこそ",thank:"感謝する",thanks:"ありがとう",sorry:"ごめんなさい・残念な",hello:"こんにちは",goodbye:"さようなら",okay:"大丈夫・OK",sure:"もちろん",course:"もちろん（of course）",lot:"たくさん",little:"少し・小さい",few:"少しの",bit:"少し",kind_of:"少し",sort:"種類",something:"何か",anything:"何か・何でも",nothing:"何も〜ない",everything:"すべて",someone:"誰か",everyone:"みんな",nobody:"誰も〜ない",other:"他の",another:"もう一つの",same:"同じ",different:"異なる",own:"自分自身の",real:"本当の",true:"本当の",sure2:"確かな",ready:"準備ができている",able:"できる",glad:"うれしい",afraid:"怖がっている",sorry2:"残念な",proud:"誇りに思う",surprised:"驚いている",excited:"興奮している",interested:"興味がある",careful:"注意深い",quiet:"静かな",loud:"うるさい・大きな声の",dark:"暗い",bright:"明るい",light:"明るい・軽い・光",heavy:"重い",full:"いっぱいの",empty:"空の",open:"開いている",closed:"閉まっている",broken:"壊れている",lost:"失くした・迷った",found:"見つけた"
+};
+function baseOf(w){
+  w = (w||"").toLowerCase().replace(/[^a-z']/g,"");
+  if(VERB_INFO[w]) return w;
+  if(IRREG[w]) return IRREG[w];
+  if(w==="bed"||w==="red") return null; /* be動詞と誤判定しない */
+  var cands = [];
+  if(/ies$/.test(w)) cands.push(w.slice(0,-3)+"y");
+  if(/es$/.test(w)) cands.push(w.slice(0,-2));
+  if(/s$/.test(w)) cands.push(w.slice(0,-1));
+  if(/ing$/.test(w)){ var s=w.slice(0,-3); cands.push(s, s+"e", s.slice(0,-1)); }
+  if(/ied$/.test(w)) cands.push(w.slice(0,-3)+"y");
+  if(/ed$/.test(w)){ var d=w.slice(0,-2); cands.push(d, d+"e", d.slice(0,-1)); }
+  for(var i=0;i<cands.length;i++) if(VERB_INFO[cands[i]]) return cands[i];
+  return null;
+}
+function lookupWord(w){
+  var key = (w||"").toLowerCase().replace(/[^a-z']/g,"");
+  if(typeof dictCache!=="undefined" && dictCache[key]) return dictCache[key];
+  if(WORD_JA[key]) return WORD_JA[key];
+  var b = baseOf(key);
+  if(b && VERB_INFO[b]) return VERB_INFO[b];
+  if(/s$/.test(key) && WORD_JA[key.slice(0,-1)]) return WORD_JA[key.slice(0,-1)];
+  if(/es$/.test(key) && WORD_JA[key.slice(0,-2)]) return WORD_JA[key.slice(0,-2)];
+  return null;
+}
+/* 文の主役の動詞（表層形・位置・原形）を探す */
+function findVerb(words, hintBase){
+  var lower = words.map(function(w){ return w.toLowerCase().replace(/[^a-z']/g,""); });
+  var i, b;
+  if(hintBase){
+    for(i=0;i<lower.length;i++){ if(baseOf(lower[i])===hintBase) return {word:words[i], index:i, base:hintBase}; }
+  }
+  /* 助動詞・to・Let's の直後の動詞を優先 */
+  for(i=0;i<lower.length;i++){
+    if(lower[i]==="to" && i>0 && baseOf(lower[i-1])) continue;
+    if(AUX[lower[i]] || lower[i]==="to" || lower[i]==="let's" || lower[i]==="have" || lower[i]==="has"){
+      for(var j=i+1;j<Math.min(i+4,lower.length);j++){
+        b = baseOf(lower[j]);
+        if(b && !AUX[lower[j]] && lower[j]!=="have" && lower[j]!=="has") return {word:words[j], index:j, base:b};
+        if(!AUX[lower[j]] && ["i","you","he","she","we","they","it","the","a","an","this","that"].indexOf(lower[j])===-1) break;
+      }
+    }
+  }
+  for(i=0;i<lower.length;i++){
+    b = baseOf(lower[i]);
+    if(b && !AUX[lower[i]]) return {word:words[i], index:i, base:b};
+  }
+  for(i=0;i<lower.length;i++){
+    if(AUX[lower[i]]) return {word:words[i], index:i, base:baseOf(lower[i])||lower[i]};
+  }
+  /* 未知の動詞らしい語（-ed / -ing） */
+  for(i=0;i<lower.length;i++){
+    if(/(ed|ing)$/.test(lower[i]) && lower[i].length>3) return {word:words[i], index:i, base:lower[i]};
+  }
+  return {word:words[0]||"", index:0, base:(words[0]||"").toLowerCase()};
+}
+
+/* ================= カスタムSVGイラスト ================= */
+var INK = "#1d3a52";
+function P(x){ return 'stroke="'+INK+'" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" '+(x||""); }
+var ICONS = {
+  person:'<circle cx="50" cy="20" r="13" fill="#ffd9b3" '+P()+'/><path d="M37 18a13 13 0 0 1 26 0l0-3a13 10 0 0 0-26 0z" fill="#5b3a29"/><rect x="36" y="34" width="28" height="30" rx="9" fill="#ff6a45" '+P()+'/><path d="M38 42 L22 56 M62 42 L80 32" fill="none" stroke="#ffd9b3" stroke-width="8" stroke-linecap="round"/><path d="M44 64 L40 88 M56 64 L63 88" fill="none" stroke="#2b5ea7" stroke-width="9" stroke-linecap="round"/><path d="M33 90h13 M58 90h13" stroke="'+INK+'" stroke-width="5" stroke-linecap="round"/><circle cx="45" cy="20" r="1.8" fill="'+INK+'"/><circle cx="55" cy="20" r="1.8" fill="'+INK+'"/><path d="M45 26q5 4 10 0" fill="none" '+P()+'/>',
+  woman:'<path d="M30 14q20-12 40 0l4 44q-24 8-48 0z" fill="#8a5a33" '+P()+'/><circle cx="50" cy="24" r="14" fill="#ffe0c2" '+P()+'/><path d="M36 22a14 14 0 0 1 28 0l-3-8q-11-6-22 0z" fill="#8a5a33"/><path d="M38 42h24l9 34H29z" fill="#0e9b8a" '+P()+'/><path d="M40 48 L24 60 M60 48 L78 38" fill="none" stroke="#ffe0c2" stroke-width="8" stroke-linecap="round"/><path d="M43 76v13 M57 76v13" stroke="#ffe0c2" stroke-width="8" stroke-linecap="round"/><circle cx="45" cy="24" r="1.8" fill="'+INK+'"/><circle cx="55" cy="24" r="1.8" fill="'+INK+'"/><path d="M45 30q5 4 10 0" fill="none" '+P()+'/>',
+  man:'<circle cx="50" cy="20" r="13" fill="#f2c79b" '+P()+'/><path d="M37 16a13 13 0 0 1 26 0v-4a13 9 0 0 0-26 0z" fill="#263238"/><rect x="35" y="34" width="30" height="30" rx="9" fill="#2b5ea7" '+P()+'/><path d="M37 42 L21 54 M63 42 L79 52" fill="none" stroke="#f2c79b" stroke-width="8" stroke-linecap="round"/><path d="M44 64 L41 88 M56 64 L60 88" fill="none" stroke="#37474f" stroke-width="9" stroke-linecap="round"/><circle cx="45" cy="20" r="1.8" fill="'+INK+'"/><circle cx="55" cy="20" r="1.8" fill="'+INK+'"/><path d="M45 26q5 4 10 0" fill="none" '+P()+'/>',
+  child:'<circle cx="50" cy="28" r="15" fill="#ffd9b3" '+P()+'/><path d="M35 25a15 15 0 0 1 30 0l-4-9q-11-5-22 0z" fill="#37474f"/><rect x="37" y="44" width="26" height="26" rx="9" fill="#f5a623" '+P()+'/><path d="M39 50 L24 62 M61 50 L77 40" fill="none" stroke="#ffd9b3" stroke-width="8" stroke-linecap="round"/><path d="M44 70 L41 90 M56 70 L60 90" fill="none" stroke="#0e9b8a" stroke-width="9" stroke-linecap="round"/><circle cx="44" cy="28" r="2" fill="'+INK+'"/><circle cx="56" cy="28" r="2" fill="'+INK+'"/><path d="M44 35q6 5 12 0" fill="none" '+P()+'/>',
+  bus:'<rect x="10" y="22" width="80" height="48" rx="11" fill="#ffb020" '+P()+'/><rect x="17" y="30" width="16" height="15" rx="3" fill="#cfeeff" '+P()+'/><rect x="37" y="30" width="16" height="15" rx="3" fill="#cfeeff" '+P()+'/><rect x="57" y="30" width="12" height="15" rx="3" fill="#cfeeff" '+P()+'/><rect x="73" y="30" width="11" height="34" rx="3" fill="#ffe1a8" '+P()+'/><rect x="10" y="52" width="80" height="7" fill="#ff6a45"/><circle cx="28" cy="72" r="9" fill="#263238"/><circle cx="28" cy="72" r="4" fill="#cfd8dc"/><circle cx="70" cy="72" r="9" fill="#263238"/><circle cx="70" cy="72" r="4" fill="#cfd8dc"/><circle cx="16" cy="63" r="3.5" fill="#fff59d"/>',
+  school:'<path d="M50 6v12" '+P()+'/><path d="M50 6l16 5-16 5z" fill="#ff6a45" '+P()+'/><path d="M14 34 L50 16 L86 34z" fill="#c75b39" '+P()+'/><rect x="20" y="34" width="60" height="50" fill="#fff3d6" '+P()+'/><circle cx="50" cy="45" r="8" fill="#fff" '+P()+'/><path d="M50 45v-5 M50 45l4 2" '+P()+'/><rect x="43" y="60" width="14" height="24" rx="6" fill="#8a5a33" '+P()+'/><rect x="26" y="58" width="11" height="12" fill="#cfeeff" '+P()+'/><rect x="63" y="58" width="11" height="12" fill="#cfeeff" '+P()+'/>',
+  tree:'<path d="M46 92V58h8v34z" fill="#8a5a33" '+P()+'/><circle cx="50" cy="34" r="26" fill="#43a047" '+P()+'/><circle cx="30" cy="48" r="17" fill="#66bb6a" '+P()+'/><circle cx="70" cy="48" r="17" fill="#388e3c" '+P()+'/><circle cx="42" cy="30" r="4" fill="#ff8a65"/><circle cx="60" cy="42" r="4" fill="#ff8a65"/><path d="M14 84h34 M18 84v8 M44 84v8 M14 76h34" '+P()+' fill="none"/>',
+  clock:'<circle cx="50" cy="54" r="34" fill="#ffffff" '+P()+'/><path d="M30 28 L20 14 M70 28 L80 14" '+P()+'/><circle cx="19" cy="13" r="7" fill="#f5a623" '+P()+'/><circle cx="81" cy="13" r="7" fill="#f5a623" '+P()+'/><path d="M50 54V36 M50 54l13 8" stroke="#ff6a45" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="50" cy="54" r="4" fill="'+INK+'"/><path d="M34 84 L28 94 M66 84 L72 94" '+P()+'/>',
+  door:'<rect x="26" y="8" width="48" height="84" rx="5" fill="#a9744f" '+P()+'/><rect x="34" y="17" width="32" height="28" rx="4" fill="#cfeeff" '+P()+'/><rect x="34" y="54" width="32" height="28" rx="4" fill="#8a5a33" '+P()+'/><circle cx="66" cy="52" r="4.5" fill="#f5a623" '+P()+'/><path d="M14 92h72" stroke="#0e9b8a" stroke-width="6" stroke-linecap="round"/>',
+  signpost:'<path d="M50 92V22" stroke="#8a5a33" stroke-width="8" stroke-linecap="round"/><path d="M50 26h34l9 9-9 9H50z" fill="#0e9b8a" '+P()+'/><path d="M50 50H16l-9 9 9 9h34z" fill="#ff6a45" '+P()+'/><path d="M58 35h22 M66 29l7 6-7 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M42 59H20 M28 53l-7 6 7 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  cart:'<path d="M12 24h10l7 42h52l8-34H24" fill="none" '+P()+'/><path d="M26 40h58 M29 54h54 M38 32l4 34 M54 32v34 M70 32l-3 34" fill="none" stroke="#78909c" stroke-width="3"/><circle cx="38" cy="26" r="9" fill="#ff8a65" '+P()+'/><rect x="52" y="14" width="16" height="20" rx="3" fill="#ffd54f" '+P()+'/><circle cx="34" cy="80" r="7" fill="#263238"/><circle cx="76" cy="80" r="7" fill="#263238"/>',
+  shopbag:'<path d="M24 34h52l6 56H18z" fill="#f48fb1" '+P()+'/><path d="M36 34v-6a14 14 0 0 1 28 0v6" fill="none" '+P()+'/><path d="M50 48l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#fff59d" '+P()+'/>',
+  station:'<path d="M10 32 L50 14 L90 32z" fill="#546e7a" '+P()+'/><rect x="18" y="32" width="64" height="42" fill="#eceff1" '+P()+'/><circle cx="50" cy="45" r="9" fill="#fff" '+P()+'/><path d="M50 45v-6 M50 45l4 3" '+P()+'/><rect x="26" y="60" width="48" height="14" rx="4" fill="#2b5ea7" '+P()+'/><path d="M12 84h76 M20 84l-6 8 M50 84v8 M80 84l6 8" '+P()+' fill="none"/>',
+  train:'<rect x="8" y="30" width="84" height="38" rx="10" fill="#42a5f5" '+P()+'/><path d="M8 50h84" stroke="#fff" stroke-width="7"/><rect x="16" y="37" width="14" height="12" rx="3" fill="#e3f2fd" '+P()+'/><rect x="36" y="37" width="14" height="12" rx="3" fill="#e3f2fd" '+P()+'/><rect x="56" y="37" width="14" height="12" rx="3" fill="#e3f2fd" '+P()+'/><path d="M38 30 L50 16 L62 30 M34 16h32" fill="none" '+P()+'/><circle cx="26" cy="74" r="8" fill="#263238"/><circle cx="74" cy="74" r="8" fill="#263238"/><path d="M6 86h88" '+P()+'/>',
+  bed:'<path d="M10 44v38 M90 58v24" '+P()+' fill="none"/><rect x="10" y="60" width="80" height="16" rx="6" fill="#90caf9" '+P()+'/><path d="M38 60q26-12 52 0v16H38z" fill="#ff8a65" '+P()+'/><rect x="14" y="50" width="26" height="14" rx="7" fill="#ffffff" '+P()+'/><circle cx="27" cy="48" r="10" fill="#ffd9b3" '+P()+'/><path d="M17 46a10 10 0 0 1 20 0l-3-6q-7-3-14 0z" fill="#5b3a29"/><path d="M64 34q6-6 12 0 M72 24q6-6 12 0" fill="none" stroke="#78909c" stroke-width="3.5" stroke-linecap="round"/>',
+  coffee:'<path d="M38 14q-6 8 0 14 M54 12q-6 8 0 14" fill="none" stroke="#90a4ae" stroke-width="4" stroke-linecap="round"/><path d="M22 36h52l-6 42H28z" fill="#ffffff" '+P()+'/><path d="M74 44h6a11 11 0 0 1 0 22h-9" fill="none" '+P()+'/><ellipse cx="48" cy="37" rx="25" ry="5" fill="#6d4c41"/><path d="M18 88h62" stroke="#0e9b8a" stroke-width="6" stroke-linecap="round"/>',
+  gift:'<rect x="20" y="42" width="60" height="46" rx="5" fill="#ef5350" '+P()+'/><rect x="15" y="30" width="70" height="15" rx="5" fill="#e53935" '+P()+'/><path d="M50 30v58" stroke="#ffd54f" stroke-width="9"/><circle cx="38" cy="20" r="10" fill="none" stroke="#f5a623" stroke-width="6"/><circle cx="62" cy="20" r="10" fill="none" stroke="#f5a623" stroke-width="6"/>',
+  water:'<path d="M28 14h44l-6 74H34z" fill="#e1f5fe" '+P()+'/><path d="M31 40q10-7 19 0t19 0l-4 44H36z" fill="#29b6f6"/><path d="M50 22q7 10 0 15q-7-5 0-15" fill="#0288d1"/>',
+  thermometer:'<rect x="42" y="8" width="16" height="62" rx="8" fill="#ffffff" '+P()+'/><rect x="47" y="38" width="6" height="34" fill="#42a5f5"/><circle cx="50" cy="78" r="15" fill="#42a5f5" '+P()+'/><path d="M64 20h12 M64 34h12 M64 48h12" '+P()+'/>',
+  snow:'<path d="M50 8v84 M14 29l72 42 M86 29L14 71 M50 8l-10 12 M50 8l10 12 M50 92l-10-12 M50 92l10-12" stroke="#4fc3f7" stroke-width="6" stroke-linecap="round" fill="none"/>',
+  house:'<path d="M12 46 L50 14 L88 46" fill="none" stroke="#c75b39" stroke-width="11" stroke-linecap="round"/><rect x="24" y="44" width="52" height="44" fill="#fff3d6" '+P()+'/><rect x="43" y="62" width="15" height="26" rx="6" fill="#8a5a33" '+P()+'/><rect x="29" y="52" width="12" height="12" fill="#cfeeff" '+P()+'/><rect x="61" y="52" width="12" height="12" fill="#cfeeff" '+P()+'/><path d="M70 24v-10h10v18" fill="#b0bec5" '+P()+'/>',
+  key:'<circle cx="34" cy="34" r="20" fill="none" stroke="#f5a623" stroke-width="10"/><path d="M48 48 L86 86 M72 72l12-4 M80 80l10-10" stroke="#f5a623" stroke-width="10" stroke-linecap="round" fill="none"/>',
+  book:'<path d="M26 14h44a8 8 0 0 1 8 8v64H34a8 8 0 0 1-8-8z" fill="#ef5350" '+P()+'/><path d="M26 78a8 8 0 0 1 8-8h44" fill="none" '+P()+'/><path d="M38 32h28 M38 46h28" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M62 14v22l-7-6-7 6V14z" fill="#ffd54f" '+P()+'/>',
+  desk:'<rect x="10" y="38" width="80" height="11" rx="4" fill="#a9744f" '+P()+'/><path d="M18 49v40 M82 49v40" stroke="#8a5a33" stroke-width="8" stroke-linecap="round"/><rect x="58" y="52" width="24" height="22" fill="#c89b72" '+P()+'/><circle cx="70" cy="63" r="3" fill="'+INK+'"/><rect x="24" y="24" width="26" height="14" rx="3" fill="#42a5f5" '+P()+'/>',
+  phone:'<rect x="30" y="8" width="40" height="84" rx="10" fill="#263238" '+P()+'/><rect x="36" y="18" width="28" height="56" rx="4" fill="#b3e5fc"/><circle cx="50" cy="83" r="4" fill="#eceff1"/><path d="M42 30h16 M42 42h16 M42 54h10" stroke="#0288d1" stroke-width="4" stroke-linecap="round"/>',
+  backpack:'<path d="M28 26a22 20 0 0 1 44 0v56a8 8 0 0 1-8 8H36a8 8 0 0 1-8-8z" fill="#0e9b8a" '+P()+'/><path d="M40 18a10 9 0 0 1 20 0" fill="none" '+P()+'/><rect x="38" y="56" width="24" height="24" rx="7" fill="#ffd54f" '+P()+'/><path d="M28 44h44" '+P()+'/>',
+  shoe:'<path d="M12 66q22 2 34-12l10-14q14 12 32 14v16q0 8-8 8H20q-8 0-8-8z" fill="#ef5350" '+P()+'/><path d="M12 78h76" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/><path d="M48 52l10 6 M56 42l10 7" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  foot:'<path d="M38 8v42q0 10 12 14l26 8q12 3 12 10 0 8-12 8H34q-10 0-10-12V8z" fill="#ffd9b3" '+P()+'/><path d="M24 78h64" '+P()+'/>',
+  milk:'<path d="M32 30 L50 14 L68 30v58H32z" fill="#ffffff" '+P()+'/><path d="M32 30h36 M50 14v16" '+P()+' fill="none"/><rect x="32" y="52" width="36" height="22" fill="#42a5f5"/><path d="M50 58q7 8 0 12q-7-4 0-12" fill="#fff"/>',
+  fridge:'<rect x="28" y="6" width="44" height="88" rx="8" fill="#cfd8dc" '+P()+'/><path d="M28 38h44" '+P()+'/><path d="M64 20v10 M64 46v14" stroke="#78909c" stroke-width="5" stroke-linecap="round"/><circle cx="42" cy="22" r="5" fill="#ef5350"/><circle cx="52" cy="58" r="5" fill="#ffd54f"/><path d="M38 72h16" stroke="#90a4ae" stroke-width="4" stroke-linecap="round"/>',
+  pin:'<path d="M50 92S20 62 20 38a30 30 0 0 1 60 0c0 24-30 54-30 54z" fill="#ef5350" '+P()+'/><circle cx="50" cy="38" r="13" fill="#ffffff" '+P()+'/>',
+  hand:'<path d="M38 92V48q0-8 8-8t8 8V22q0-8 7-8t7 8v20q10-4 14 4 3 7-4 16l-12 16q-6 14-20 14z" fill="#ffd9b3" '+P()+'/>',
+  umbrella:'<path d="M8 52a42 38 0 0 1 84 0q-10-9-21 0q-10-9-21 0q-11-9-21 0q-11-9-21 0z" fill="#ef5350" '+P()+'/><path d="M50 14v56a11 11 0 0 1-22 0" fill="none" '+P()+'/><path d="M18 66l-4 10 M84 66l4 10" stroke="#29b6f6" stroke-width="5" stroke-linecap="round"/>',
+  camera:'<rect x="10" y="30" width="80" height="52" rx="10" fill="#37474f" '+P()+'/><rect x="36" y="18" width="28" height="14" rx="5" fill="#37474f" '+P()+'/><circle cx="50" cy="56" r="18" fill="#90caf9" '+P()+'/><circle cx="50" cy="56" r="9" fill="#1565c0"/><circle cx="78" cy="40" r="4" fill="#fff59d"/><path d="M84 14l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd54f"/>',
+  chair:'<path d="M30 10v44 M70 10v44" stroke="#8a5a33" stroke-width="9" stroke-linecap="round"/><rect x="24" y="18" width="52" height="13" rx="6" fill="#a9744f" '+P()+'/><rect x="20" y="52" width="60" height="12" rx="6" fill="#c89b72" '+P()+'/><path d="M28 64v26 M72 64v26" stroke="#8a5a33" stroke-width="8" stroke-linecap="round"/>',
+  tower:'<path d="M50 6v14 M38 92 L50 20 L62 92 M30 92h40 M42 62h16 M45 42h10 M42 62l16-20 M58 62L42 42 M38 92l24-30 M62 92L38 62" fill="none" stroke="#ef6c00" stroke-width="6" stroke-linecap="round"/><rect x="40" y="30" width="20" height="10" rx="3" fill="#ffb74d" '+P()+'/>',
+  stopwatch:'<path d="M50 22V12 M38 10h24" '+P()+' fill="none"/><circle cx="50" cy="58" r="36" fill="#ffffff" '+P()+'/><path d="M50 58V38 M50 58l14 8" stroke="#ff6a45" stroke-width="5" stroke-linecap="round" fill="none"/><text x="50" y="84" text-anchor="middle" font-size="17" font-weight="900" fill="'+INK+'">10</text>',
+  coat:'<path d="M38 14l12 10 12-10 16 14-10 12v48H32V40L22 28z" fill="#2b5ea7" '+P()+'/><path d="M50 24v64 M38 14l12 18 12-18" fill="none" '+P()+'/><circle cx="43" cy="52" r="3" fill="#ffd54f"/><circle cx="43" cy="66" r="3" fill="#ffd54f"/>',
+  question:'<path d="M16 14h68a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H44L24 90V70h-8a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z" fill="#ffffff" '+P()+' transform="translate(-4,0)"/><text x="50" y="62" text-anchor="middle" font-size="52" font-weight="900" fill="#ff6a45">?</text>',
+  pen:'<path d="M66 10l24 24-48 48H18V58z" fill="#42a5f5" '+P()+'/><path d="M18 82l6-16 16 6z" fill="#ffd9b3" '+P()+'/><path d="M58 18l24 24 M34 66l8 8" '+P()+' fill="none"/><path d="M14 94h44" stroke="#90a4ae" stroke-width="4" stroke-linecap="round"/>',
+  breakfast:'<circle cx="46" cy="58" r="34" fill="#ffffff" '+P()+'/><circle cx="46" cy="58" r="24" fill="#fff8e1" '+P()+'/><path d="M30 46a10 9 0 0 1 20 0v14H30z" fill="#e8a558" '+P()+'/><circle cx="58" cy="64" r="10" fill="#ffffff" '+P()+'/><circle cx="58" cy="64" r="5" fill="#ffb020"/><path d="M78 34h10l-3 24H80z" fill="#6d4c41" '+P()+'/>',
+  sun:'<circle cx="50" cy="50" r="24" fill="#ffd54f" '+P()+'/><path d="M50 8v12 M50 80v12 M8 50h12 M80 50h12 M20 20l8 8 M72 72l8 8 M80 20l-8 8 M28 72l-8 8" stroke="#f5a623" stroke-width="7" stroke-linecap="round"/><circle cx="42" cy="47" r="2.5" fill="'+INK+'"/><circle cx="58" cy="47" r="2.5" fill="'+INK+'"/><path d="M41 57q9 8 18 0" fill="none" '+P()+'/>',
+  moon:'<path d="M68 10a40 42 0 1 0 22 66A34 36 0 0 1 68 10z" fill="#ffd54f" '+P()+'/><path d="M76 18l2 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z" fill="#fff59d"/>',
+  heart:'<path d="M50 88S12 60 12 34a20 20 0 0 1 38-8 20 20 0 0 1 38 8c0 26-38 54-38 54z" fill="#ef5350" '+P()+'/><path d="M16 50h18l7-14 11 26 8-12h24" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  rain:'<ellipse cx="42" cy="36" rx="30" ry="20" fill="#90a4ae" '+P()+'/><ellipse cx="64" cy="30" rx="24" ry="18" fill="#b0bec5" '+P()+'/><path d="M28 62l-6 16 M50 62l-6 16 M72 62l-6 16" stroke="#29b6f6" stroke-width="6" stroke-linecap="round"/>',
+  cat:'<path d="M28 34 L22 12 L44 24 M72 34 L78 12 L56 24" fill="#ffffff" '+P()+'/><circle cx="50" cy="52" r="32" fill="#ffffff" '+P()+'/><circle cx="38" cy="50" r="4" fill="#1565c0"/><circle cx="62" cy="50" r="4" fill="#1565c0"/><path d="M46 62q4 4 8 0 M14 56h16 M70 56h16 M16 68l15-4 M84 68l-15-4" fill="none" '+P()+'/><path d="M47 58h6l-3 4z" fill="#f48fb1"/>',
+  dog:'<ellipse cx="24" cy="42" rx="12" ry="24" fill="#8a5a33" '+P()+'/><ellipse cx="76" cy="42" rx="12" ry="24" fill="#8a5a33" '+P()+'/><circle cx="50" cy="50" r="32" fill="#d7a56b" '+P()+'/><ellipse cx="50" cy="64" rx="15" ry="11" fill="#fff3d6" '+P()+'/><circle cx="38" cy="46" r="4" fill="'+INK+'"/><circle cx="62" cy="46" r="4" fill="'+INK+'"/><ellipse cx="50" cy="58" rx="7" ry="5" fill="'+INK+'"/><path d="M50 63v6 M42 74q8 6 16 0" fill="none" '+P()+'/>',
+  car:'<path d="M18 58l10-24q3-8 12-8h22q8 0 13 8l9 16q8 2 8 10v10H10V62q0-4 8-4z" fill="#ef5350" '+P()+'/><path d="M32 36h16v14H27z M54 36h9q5 0 8 6l4 8H54z" fill="#cfeeff" '+P()+'/><circle cx="28" cy="72" r="10" fill="#263238"/><circle cx="28" cy="72" r="4" fill="#cfd8dc"/><circle cx="72" cy="72" r="10" fill="#263238"/><circle cx="72" cy="72" r="4" fill="#cfd8dc"/>',
+  money:'<rect x="10" y="28" width="80" height="46" rx="7" fill="#a5d6a7" '+P()+'/><circle cx="50" cy="51" r="15" fill="#e8f5e9" '+P()+'/><text x="50" y="60" text-anchor="middle" font-size="24" font-weight="900" fill="#2e7d32">¥</text>',
+  music:'<path d="M38 78V26l42-10v50" fill="none" '+P()+'/><ellipse cx="28" cy="80" rx="13" ry="10" fill="#7e57c2" '+P()+'/><ellipse cx="70" cy="68" rx="13" ry="10" fill="#7e57c2" '+P()+'/><path d="M38 26l42-10v14l-42 10z" fill="#b39ddb" '+P()+'/>',
+  apple:'<path d="M50 34q-22-16-34 6-10 20 8 40 10 12 26 4 16 8 26-4 18-20 8-40-12-22-34-6z" fill="#ef5350" '+P()+'/><path d="M50 32q0-16 12-22" fill="none" stroke="#8a5a33" stroke-width="6" stroke-linecap="round"/><ellipse cx="70" cy="18" rx="13" ry="7" fill="#66bb6a" '+P()+' transform="rotate(-24 70 18)"/>',
+  cake:'<rect x="16" y="52" width="68" height="34" rx="6" fill="#f8bbd0" '+P()+'/><path d="M16 58q9 10 17 0t17 0 17 0 17 0v-6H16z" fill="#ffffff" '+P()+'/><path d="M34 52V36 M50 52V32 M66 52V36" stroke="#42a5f5" stroke-width="6" stroke-linecap="round"/><circle cx="34" cy="30" r="6" fill="#ffb020"/><circle cx="50" cy="26" r="6" fill="#ffb020"/><circle cx="66" cy="30" r="6" fill="#ffb020"/>',
+  sea:'<path d="M6 40q14-14 28 0t28 0 28 0v40q-14 12-28 0t-28 0-28 0z" fill="#29b6f6" '+P()+'/><path d="M14 58q12-10 24 0t24 0 24 0" fill="none" stroke="#e1f5fe" stroke-width="5" stroke-linecap="round"/><circle cx="78" cy="18" r="11" fill="#ffd54f" '+P()+'/>',
+  mountain:'<path d="M6 88 L40 26 L58 56 L70 38 L96 88z" fill="#78909c" '+P()+'/><path d="M40 26l-9 16q9 6 18 0z" fill="#ffffff" '+P()+'/><path d="M70 38l-6 10q6 4 12 0z" fill="#ffffff"/>',
+  flower:'<circle cx="50" cy="26" r="13" fill="#f48fb1" '+P()+'/><circle cx="30" cy="42" r="13" fill="#f8bbd0" '+P()+'/><circle cx="70" cy="42" r="13" fill="#f8bbd0" '+P()+'/><circle cx="50" cy="40" r="10" fill="#ffd54f" '+P()+'/><path d="M50 52v38 M50 70q-16-2-20-16 16 0 20 16 M50 78q16-2 20-16-16 0-20 16" fill="#66bb6a" '+P()+'/>',
+  letter:'<rect x="10" y="24" width="80" height="54" rx="7" fill="#ffffff" '+P()+'/><path d="M12 28 L50 56 L88 28" fill="none" '+P()+'/><path d="M50 66l-6-6a7 7 0 0 1 6-11 7 7 0 0 1 6 11z" fill="#ef5350"/>',
+  computer:'<rect x="14" y="18" width="72" height="50" rx="7" fill="#37474f" '+P()+'/><rect x="20" y="24" width="60" height="38" rx="4" fill="#b3e5fc"/><path d="M50 68v12 M32 86h36" '+P()+' fill="none"/><path d="M30 38h24 M30 50h34" stroke="#0288d1" stroke-width="5" stroke-linecap="round"/>',
+  ball:'<circle cx="50" cy="50" r="40" fill="#ffffff" '+P()+'/><path d="M50 32l16 12-6 19H40l-6-19z" fill="#263238"/><path d="M50 32V12 M66 44l18-6 M60 63l11 16 M40 63L29 79 M34 44l-18-6" '+P()+' fill="none"/>',
+  glasses:'<circle cx="28" cy="54" r="18" fill="#e1f5fe" '+P()+'/><circle cx="72" cy="54" r="18" fill="#e1f5fe" '+P()+'/><path d="M46 50q4-6 8 0 M10 48 L4 34 M90 48l6-14" fill="none" '+P()+'/>',
+  hat:'<path d="M28 62a22 24 0 0 1 44 0z" fill="#7e57c2" '+P()+'/><ellipse cx="50" cy="66" rx="44" ry="10" fill="#9575cd" '+P()+'/><rect x="28" y="52" width="44" height="10" fill="#ffd54f"/>',
+  rice:'<path d="M14 50h72q-4 36-36 36T14 50z" fill="#42a5f5" '+P()+'/><ellipse cx="50" cy="48" rx="34" ry="13" fill="#ffffff" '+P()+'/><path d="M62 34 L88 10 M72 40 L94 20" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>',
+  fish:'<path d="M8 50q26-28 54-14 16 8 24 14-8 6-24 14Q34 78 8 50z" fill="#4fc3f7" '+P()+'/><path d="M84 50l12-16v32z" fill="#0288d1" '+P()+'/><circle cx="30" cy="46" r="4" fill="'+INK+'"/><path d="M46 36q8 14 0 28" fill="none" '+P()+'/>',
+  egg:'<ellipse cx="50" cy="54" rx="30" ry="38" fill="#ffffff" '+P()+'/><circle cx="50" cy="60" r="14" fill="#ffb020" '+P()+'/>',
+  bread:'<path d="M24 44a16 16 0 0 1 8-29h36a16 16 0 0 1 8 29v40H24z" fill="#e8a558" '+P()+'/><path d="M38 34q6 6 0 12 M56 34q6 6 0 12" fill="none" stroke="#b97a35" stroke-width="5" stroke-linecap="round"/>',
+  bulb:'<path d="M50 8a28 28 0 0 1 16 50q-6 5-6 12H40q0-7-6-12A28 28 0 0 1 50 8z" fill="#fff59d" '+P()+'/><path d="M42 82h16 M44 92h12" '+P()+'/><path d="M42 44l8-12 8 12" fill="none" stroke="#f5a623" stroke-width="5" stroke-linecap="round"/>',
+  star:'<path d="M50 8l13 28 30 3-22 20 6 30-27-16-27 16 6-30L7 39l30-3z" fill="#ffd54f" '+P()+'/>',
+  fire:'<path d="M50 6q6 24 22 34 12 18 2 34-8 14-24 14T26 74q-10-16 2-34 8 8 12 8-4-20 10-42z" fill="#ff7043" '+P()+'/><path d="M50 46q12 14 6 26-4 8-12 6-10-3-8-16 2-10 14-16z" fill="#ffd54f"/>',
+  sick:'<circle cx="50" cy="54" r="34" fill="#ffe0c2" '+P()+'/><rect x="24" y="18" width="52" height="18" rx="9" fill="#b3e5fc" '+P()+'/><path d="M32 54q6 6 12 0 M56 54q6 6 12 0" fill="none" '+P()+'/><path d="M42 76q8-6 16 0" fill="none" '+P()+'/><circle cx="30" cy="68" r="7" fill="#ffab91" opacity=".7"/><circle cx="70" cy="68" r="7" fill="#ffab91" opacity=".7"/>',
+  happy:'<circle cx="50" cy="50" r="40" fill="#ffd54f" '+P()+'/><path d="M30 42q6-7 12 0 M58 42q6-7 12 0" fill="none" '+P()+'/><path d="M32 62q18 16 36 0" fill="none" '+P()+'/><circle cx="26" cy="58" r="7" fill="#ffab91" opacity=".8"/><circle cx="74" cy="58" r="7" fill="#ffab91" opacity=".8"/>',
+  sad:'<circle cx="50" cy="50" r="40" fill="#ffe082" '+P()+'/><circle cx="36" cy="44" r="4" fill="'+INK+'"/><circle cx="64" cy="44" r="4" fill="'+INK+'"/><path d="M36 74q14-12 28 0" fill="none" '+P()+'/><path d="M28 56q6 10 0 15-6-5 0-15" fill="#29b6f6"/>',
+  headache:'<circle cx="50" cy="52" r="32" fill="#ffd9b3" '+P()+'/><path d="M20 44a32 32 0 0 1 60 0l-6-14q-24-12-48 0z" fill="#5b3a29"/><path d="M34 54l10 6 M44 54l-10 6 M56 54l10 6 M66 54l-10 6" '+P()+'/><path d="M40 78q10-7 20 0" fill="none" '+P()+'/><path d="M12 24l8 10-12 2 10 8 M88 24l-8 10 12 2-10 8" fill="none" stroke="#e53935" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 84q8-18 20-24 M86 84q-8-18-20-24" fill="none" stroke="#ffd9b3" stroke-width="10" stroke-linecap="round"/>',
+  hairwoman:'<path d="M22 16q28-14 56 0l6 72q-34 10-68 0z" fill="#6d4c41" '+P()+'/><circle cx="50" cy="42" r="24" fill="#ffe0c2" '+P()+'/><path d="M26 40a24 24 0 0 1 48 0l-6-14q-18-10-36 0z" fill="#6d4c41"/><circle cx="41" cy="42" r="2.6" fill="'+INK+'"/><circle cx="59" cy="42" r="2.6" fill="'+INK+'"/><path d="M41 54q9 8 18 0" fill="none" '+P()+'/><path d="M30 78q20 10 40 0" fill="none" stroke="#8a5a33" stroke-width="4"/>',
+  handsup:'<circle cx="50" cy="34" r="14" fill="#ffd9b3" '+P()+'/><path d="M36 32a14 14 0 0 1 28 0l-3-8q-11-6-22 0z" fill="#5b3a29"/><rect x="37" y="49" width="26" height="27" rx="9" fill="#ff6a45" '+P()+'/><path d="M39 55 L20 28 M61 55 L80 28" fill="none" stroke="#ffd9b3" stroke-width="9" stroke-linecap="round"/><circle cx="19" cy="25" r="7" fill="#ffd9b3" '+P()+'/><circle cx="81" cy="25" r="7" fill="#ffd9b3" '+P()+'/><path d="M44 76 L41 94 M56 76 L60 94" fill="none" stroke="#2b5ea7" stroke-width="9" stroke-linecap="round"/><circle cx="45" cy="34" r="2" fill="'+INK+'"/><circle cx="55" cy="34" r="2" fill="'+INK+'"/><path d="M45 41q5 4 10 0" fill="none" '+P()+'/>',
+  run:'<circle cx="62" cy="18" r="12" fill="#ffd9b3" '+P()+'/><path d="M58 32 L44 54" stroke="#ff6a45" stroke-width="15" stroke-linecap="round"/><path d="M52 40 L34 48 M54 42 L72 34" fill="none" stroke="#ffd9b3" stroke-width="8" stroke-linecap="round"/><path d="M44 54 L26 68 L14 62 M44 54 L58 72 L76 74" fill="none" stroke="#2b5ea7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34h20 M2 50h24 M8 66h16" stroke="#90caf9" stroke-width="5" stroke-linecap="round"/>',
+  swim:'<circle cx="30" cy="38" r="13" fill="#ffd9b3" '+P()+'/><path d="M42 46q24-14 44-34" fill="none" stroke="#ffd9b3" stroke-width="9" stroke-linecap="round"/><path d="M6 66q14-14 28 0t28 0 28 0v24q-14 10-28 0t-28 0-28 0z" fill="#29b6f6" '+P()+'/><path d="M16 78q12-9 24 0t24 0 24 0" fill="none" stroke="#e1f5fe" stroke-width="5" stroke-linecap="round"/>',
+  hospital:'<rect x="22" y="26" width="56" height="64" fill="#ffffff" '+P()+'/><rect x="42" y="36" width="16" height="30" fill="#ef5350"/><rect x="35" y="43" width="30" height="16" fill="#ef5350"/><rect x="30" y="72" width="12" height="12" fill="#cfeeff" '+P()+'/><rect x="58" y="72" width="12" height="12" fill="#cfeeff" '+P()+'/><path d="M16 26h68" stroke="#90a4ae" stroke-width="7" stroke-linecap="round"/>',
+  office:'<rect x="28" y="10" width="44" height="82" fill="#b0bec5" '+P()+'/><path d="M38 24h10 M54 24h10 M38 40h10 M54 40h10 M38 56h10 M54 56h10" stroke="#e3f2fd" stroke-width="7"/><rect x="44" y="74" width="13" height="18" fill="#546e7a" '+P()+'/>',
+  library:'<rect x="18" y="18" width="15" height="66" fill="#ef5350" '+P()+'/><rect x="36" y="12" width="15" height="72" fill="#42a5f5" '+P()+'/><rect x="54" y="20" width="15" height="64" fill="#66bb6a" '+P()+'/><rect x="72" y="16" width="13" height="68" fill="#ffd54f" '+P()+' transform="rotate(7 78 50)"/><path d="M12 90h78" '+P()+'/>',
+  beach:'<circle cx="80" cy="20" r="13" fill="#ffd54f" '+P()+'/><path d="M8 58a34 30 0 0 1 68 0z" fill="#ff8a65" '+P()+'/><path d="M42 28v44" '+P()+'/><path d="M4 84q16-12 32 0t32 0 28 0" fill="none" stroke="#29b6f6" stroke-width="7" stroke-linecap="round"/>',
+  gift2:'<rect x="20" y="42" width="60" height="46" rx="5" fill="#7e57c2" '+P()+'/>'
+};
+function iconAt(name,x,y,s,cls){
+  return '<g '+(cls?'class="'+cls+'" ':'')+'transform="translate('+x+','+y+') scale('+s+')">'+(ICONS[name]||ICONS.person)+'</g>';
+}
+function arrowSvg(kind){
+  if(kind==="down") return '<g class="motion"><path d="M180 42v52" stroke="#ff6a45" stroke-width="11" stroke-linecap="round"/><path d="M162 76l18 26 18-26z" fill="#ff6a45"/></g>';
+  if(kind==="up") return '<g class="motion"><path d="M180 108V56" stroke="#ff6a45" stroke-width="11" stroke-linecap="round"/><path d="M162 74l18-26 18 26z" fill="#ff6a45"/></g>';
+  if(kind==="left") return '<g class="motion"><path d="M214 78H150" stroke="#ff6a45" stroke-width="11" stroke-linecap="round"/><path d="M166 60l-26 18 26 18z" fill="#ff6a45"/></g>';
+  if(kind==="none") return "";
+  return '<g class="motion"><path d="M146 78h64" stroke="#ff6a45" stroke-width="11" stroke-linecap="round"/><path d="M194 60l26 18-26 18z" fill="#ff6a45"/></g>';
+}
+function sceneBackground(tone){
+  var sky = tone==="cold" ? "#d6ecfa" : tone==="night" ? "#2c4a73" : tone==="warm" ? "#fff0d6" : "#e3f2fd";
+  var ground = tone==="cold" ? "#ffffff" : tone==="night" ? "#3d6b4f" : "#b9e2b0";
+  var s = '<rect width="360" height="150" fill="'+sky+'"/>';
+  if(tone==="night"){
+    s += '<circle cx="322" cy="28" r="15" fill="#ffd54f"/><circle cx="315" cy="23" r="13" fill="#2c4a73"/>';
+    s += '<path d="M40 24l2 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z M110 16l2 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z" fill="#fff59d"/>';
+  }else{
+    s += '<circle cx="330" cy="26" r="17" fill="#ffd54f" stroke="#f5a623" stroke-width="3"/>';
+    s += '<ellipse cx="52" cy="26" rx="30" ry="13" fill="#ffffff" opacity=".9"/><ellipse cx="78" cy="20" rx="22" ry="11" fill="#ffffff" opacity=".9"/>';
+  }
+  s += '<path d="M0 126q90-14 180 0t180 0v24H0z" fill="'+ground+'"/>';
+  return s;
+}
+function renderScene(spec){
+  spec = spec || {l:"person",r:"question"};
+  var inner = sceneBackground(spec.tone);
+  if(spec.special==="directions"){
+    inner += '<path d="M118 150 L168 62h24l50 88z" fill="#78909c"/><path d="M180 140v-14 M180 112v-14 M180 84V72" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>';
+    inner += '<g class="motion"><path d="M180 96V40" stroke="#ff6a45" stroke-width="10" stroke-linecap="round"/><path d="M164 56l16-22 16 22z" fill="#ff6a45"/></g>';
+    inner += '<path d="M150 108H84" stroke="#0e9b8a" stroke-width="10" stroke-linecap="round"/><path d="M100 92L76 108l24 16z" fill="#0e9b8a"/>';
+    inner += iconAt("signpost",262,38,1.02);
+    inner += iconAt("person",18,44,.92);
+  }else if(spec.special==="cold"){
+    inner += '<path d="M20 18l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z M320 52l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z M286 14l2 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z" fill="#ffffff"/>';
+    inner += iconAt("person",58,34,1.08,"shiver");
+    inner += '<path d="M52 62l-10 8 10 8-10 8 M168 62l10 8-10 8 10 8" fill="none" stroke="#0288d1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+    inner += iconAt("thermometer",222,30,1.12);
+    inner += '<g class="motion"><path d="M206 44v44" stroke="#0288d1" stroke-width="9" stroke-linecap="round"/><path d="M192 72l14 22 14-22z" fill="#0288d1"/></g>';
+    inner += iconAt("snow",292,72,.62);
+  }else if(spec.special==="heart"){
+    inner += iconAt("person",34,34,1.08);
+    inner += '<circle cx="102" cy="76" r="13" fill="#ffd9b3" stroke="'+INK+'" stroke-width="3.5"/>';
+    inner += '<path d="M118 62q14-10 24 2 M118 92q14 10 24-2" fill="none" stroke="#ef5350" stroke-width="5" stroke-linecap="round"/>';
+    inner += iconAt("heart",196,22,1.28,"pulse");
+  }else if(spec.special==="talk"){
+    inner += iconAt("person",26,38,1.02);
+    inner += iconAt("question",138,18,1.0,"motion");
+    inner += iconAt("woman",248,38,1.02);
+  }else if(spec.special==="think"){
+    inner += iconAt("person",52,36,1.08);
+    inner += '<circle cx="238" cy="66" r="52" fill="#ffffff" opacity=".92" stroke="#bcd6ea" stroke-width="3"/><circle cx="176" cy="104" r="12" fill="#ffffff" stroke="#bcd6ea" stroke-width="3"/><circle cx="158" cy="120" r="7" fill="#ffffff" stroke="#bcd6ea" stroke-width="3"/>';
+    inner += iconAt(spec.r||"bulb",196,24,.86,"pulse");
+  }else if(spec.special==="single"){
+    inner += iconAt(spec.l||"person",126,20,1.18,spec.cls||"");
+    if(spec.badge) inner += iconAt(spec.badge,252,26,.78,"motion");
+    if(spec.badge2) inner += iconAt(spec.badge2,30,34,.72);
+  }else{
+    var ly = spec.a==="down" ? 14 : 34, ry = spec.a==="down" ? 44 : 34;
+    if(spec.a==="up"){ ly = 44; ry = 14; }
+    inner += iconAt(spec.l||"person",30,ly,1.08,spec.lcls||"");
+    inner += arrowSvg(spec.a||"right");
+    inner += iconAt(spec.r||"question",226,ry,1.08,spec.rcls||"");
+    if(spec.badge){
+      inner += '<circle cx="322" cy="112" r="27" fill="#ffffff" stroke="#bcd6ea" stroke-width="3"/>';
+      inner += iconAt(spec.badge,300,90,.44);
+    }
+  }
+  return '<svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="場面のイラスト">'+inner+'</svg>';
+}
+/* 内蔵30問の場面イラスト（QUESTIONS と同じ順） */
+var SCENES = [
+  {l:"bus",r:"school"},{l:"person",r:"tree"},{l:"person",r:"door",badge:"clock"},
+  {special:"directions"},{l:"person",r:"cart",badge:"shopbag"},{l:"bus",r:"station"},
+  {l:"bed",r:"person",badge:"sun"},{l:"hand",r:"coffee"},{l:"gift",r:"person",badge:"woman"},
+  {l:"person",r:"water"},{special:"cold",tone:"cold"},{l:"person",r:"house",badge:"key"},
+  {l:"book",r:"desk",a:"down"},{l:"phone",r:"backpack",a:"down"},{l:"shoe",r:"foot",a:"down"},
+  {l:"milk",r:"fridge"},{l:"hand",r:"pin",a:"down"},{special:"single",l:"handsup",badge:"sun"},
+  {l:"umbrella",r:"person"},{l:"camera",r:"person"},{l:"person",r:"chair",a:"down"},
+  {l:"train",r:"tower"},{l:"person",r:"stopwatch"},{l:"coat",r:"person",a:"up"},
+  {l:"person",r:"question"},{l:"person",r:"pen",badge:"question"},{l:"breakfast",r:"clock"},
+  {l:"sun",r:"happy"},{special:"single",l:"headache"},{special:"single",l:"hairwoman"}
+];
+
+/* ================= パーツ分解 ================= */
+/* 内蔵30問：英文=日本語（役割） を | で区切る */
+var PARTS_BUILTIN = [
+  "I=私は（誰が）|go=行きます（動き・動詞）|to school=学校へ（どこへ）|by bus=バスで（どのように）",
+  "Let's=〜しましょう（誘い）|go=行く（動き・動詞）|to the park=公園へ（どこへ）",
+  "I=私は（誰が）|have to go=行かなければならない（動き・動詞）|now=今・もう（いつ）",
+  "Go=行って（動き・動詞）|straight=まっすぐ（どんな風に）|and=そして（つなぎ）|turn left=左に曲がって（動き）",
+  "We=私たちは（誰が）|went=行きました（動き・動詞）|shopping=買い物に（何をしに）|yesterday=昨日（いつ）",
+  "Does=〜ですか（疑問）|this bus=このバスは（何が）|go=行きます（動き・動詞）|to the station=駅へ（どこへ）",
+  "I=私は（誰が）|get up=起きます（動き・動詞）|at six=6時に（いつ）",
+  "Can I=私は〜できますか（お願い）|get=もらう（動き・動詞）|a coffee=コーヒーを（何を）",
+  "I=私は（誰が）|got=もらいました（動き・動詞）|a present=プレゼントを（何を）|from her=彼女から（誰から）",
+  "Please=どうぞ（お願い）|get=持ってきて（動き・動詞）|me=私に（誰に）|some water=水を（何を）",
+  "It=天気・状況は（何が）|is getting=〜になってきている（動き・動詞）|cold=寒く（どんな状態に）",
+  "I=私は（誰が）|get=着きます（動き・動詞）|home=家に（どこに）|at seven=7時に（いつ）",
+  "Put=置いて（動き・動詞）|the book=その本を（何を）|on the desk=机の上に（どこに）",
+  "Put=入れて（動き・動詞）|your phone=あなたのスマホを（何を）|in your bag=かばんの中に（どこに）",
+  "Put on=身につけて・履いて（動き・動詞）|your shoes=あなたの靴を（何を）",
+  "Put=入れて（動き・動詞）|the milk=牛乳を（何を）|in the fridge=冷蔵庫に（どこに）",
+  "Please=どうぞ（お願い）|put=置いて（動き・動詞）|it=それを（何を）|here=ここに（どこに）",
+  "Put=上げて（動き・動詞）|your hands=両手を（何を）|up=上へ（どちらへ）",
+  "Take=持っていって（動き・動詞）|an umbrella=傘を（何を）|with you=あなたと一緒に（誰と）",
+  "Take=撮って（動き・動詞）|a picture=写真を（何を）|of me=私の（誰の）",
+  "Please=どうぞ（お願い）|take=取って・座って（動き・動詞）|a seat=席を（何を）",
+  "Take=乗って（動き・動詞）|the train=電車に（何に）|to Tokyo=東京へ（どこへ）",
+  "It=それは（何が）|takes=かかります（動き・動詞）|ten minutes=10分（どれくらい）",
+  "Take off=脱いで（動き・動詞）|your coat=あなたのコートを（何を）",
+  "I=私は（誰が）|have=持っています・あります（状態・動詞）|a question=質問が（何が）",
+  "Do you=あなたは〜ですか（疑問）|have=持っています（状態・動詞）|a pen=ペンを（何を）",
+  "I=私は（誰が）|have=食べます（動き・動詞）|breakfast=朝ごはんを（何を）|at seven=7時に（いつ）",
+  "Have=過ごして（動き・動詞）|a nice day=素敵な一日を（何を）",
+  "I=私は（誰が）|have=あります・感じています（状態・動詞）|a headache=頭痛が（何が）",
+  "She=彼女は（誰が）|has=しています・持っています（状態・動詞）|long hair=長い髪を（何を）"
+];
+function parseParts(str){
+  return str.split("|").map(function(s){
+    var eq = s.indexOf("="), rest = s.slice(eq+1), m = rest.match(/^(.*)（(.*)）$/);
+    return {en:s.slice(0,eq), ja:m?m[1]:rest, role:m?m[2]:"", verb:/動詞/.test(m?m[2]:"")};
+  });
+}
+var PREP_ROLE = {to:"どこへ",at:"どこに・いつ",in:"どこに",on:"どこに",from:"どこから・誰から",by:"どのように",with:"誰と・何と",for:"何のため・誰のため",of:"誰の・何の",about:"何について",after:"いつ",before:"いつ",under:"どこに",over:"どこに",into:"どこへ",near:"どこに",between:"どこに",through:"どこを通って",during:"いつ",until:"いつまで",along:"どこに沿って",around:"どこに",behind:"どこに",beside:"どこに",without:"何なしで",against:"何に対して"};
+var PREP_SUFFIX = {to:"へ",at:"に",in:"に",on:"に",from:"から",by:"で",with:"と一緒に",for:"のために",of:"の",about:"について",after:"の後に",before:"の前に",under:"の下に",over:"の上に",into:"の中へ",near:"の近くに",between:"の間に",through:"を通って",during:"の間に",until:"まで",along:"に沿って",around:"の周りに",behind:"の後ろに",beside:"のそばに",without:"なしで",against:"に対して"};
+var PRONOUN = {i:1,you:1,he:1,she:1,we:1,they:1,it:1,me:1,him:1,her:1,us:1,them:1};
+var DET = {the:1,a:1,an:1,this:1,that:1,these:1,those:1,my:1,your:1,his:1,her:1,our:1,their:1,some:1,any:1,every:1,each:1,all:1,many:1,much:1,no:1};
+var ADVERB = {now:"いつ",then:"いつ",today:"いつ",tomorrow:"いつ",yesterday:"いつ",tonight:"いつ",here:"どこに",there:"どこに",always:"どんな風に",often:"どんな風に",sometimes:"どんな風に",usually:"どんな風に",never:"どんな風に",again:"どんな風に",very:"程度",really:"程度",quickly:"どんな風に",slowly:"どんな風に",carefully:"どんな風に",violently:"どんな風に",well:"どんな風に",together:"どんな風に",alone:"どんな風に",soon:"いつ",later:"いつ",first:"順番",early:"いつ",late:"いつ",far:"どこに",home:"どこに",straight:"どんな風に",fast:"どんな風に",up:"どちらへ",down:"どちらへ",out:"どちらへ",off:"どちらへ",away:"どちらへ",back:"どちらへ"};
+function chunkMeaning(words){
+  var joined = words.join(" ").toLowerCase();
+  if(joined==="every day") return "毎日";
+  if(joined==="every morning") return "毎朝";
+  if(joined==="every night") return "毎晩";
+  if(joined==="every week") return "毎週";
+  if(joined==="last night") return "昨夜";
+  var parts = [];
+  words.forEach(function(w){
+    var key = w.toLowerCase().replace(/[^a-z']/g,"");
+    if(key==="the"||key==="a"||key==="an") return;
+    var ja = lookupWord(w);
+    /* 辞書APIで取得済みなら日本語、未取得なら単語そのものを出す（逃げ表示はしない） */
+    parts.push(ja ? ja.split("・")[0] : w);
+  });
+  return parts.length ? parts.join("・") : words.join(" ");
+}
+/* Tatoeba等の自動取得文を意味のカタマリに分解する */
+function autoParts(words, verbInfo){
+  var lower = words.map(function(w){ return w.toLowerCase().replace(/[^a-z']/g,""); });
+  var parts = [], i = 0, seenVerb = false;
+  function push(from,to,ja,role,verb){
+    parts.push({en:words.slice(from,to).join(" "), ja:ja, role:role, verb:!!verb});
+  }
+  while(i < words.length){
+    var w = lower[i];
+    if(w==="please"){ push(i,i+1,"どうぞ・お願いします","お願い"); i++; continue; }
+    if(w==="let's"){ push(i,i+1,"〜しましょう","誘い"); i++; continue; }
+    if((w==="have"||w==="has") && lower[i+1]==="to" && i+2<words.length && baseOf(lower[i+2])){
+      push(i,i+3,(lookupWord(words[i+2])||words[i+2])+"しなければならない","動き・動詞",true); seenVerb=true; i+=3; continue;
+    }
+    if(AUX[w] && i!==verbInfo.index){
+      var jaAux = {do:"〜しますか",does:"〜しますか",did:"〜しましたか",can:"〜できる",could:"〜できる",will:"〜するだろう",would:"〜だろう",should:"〜すべき",must:"〜しなければならない",may:"〜かもしれない",might:"〜かもしれない",is:"〜である",are:"〜である",was:"〜だった",were:"〜だった",am:"〜である"}[w]||w;
+      /* 疑問文の助動詞+主語はまとめる */
+      if(i===0 && (w==="do"||w==="does"||w==="did"||w==="can"||w==="could"||w==="will") && PRONOUN[lower[i+1]]){
+        push(i,i+2,chunkMeaning(words.slice(i+1,i+2))+"は"+jaAux,"疑問・誰が"); i+=2; continue;
+      }
+      push(i,i+1,jaAux,"助動詞"); i++; continue;
+    }
+    if(i===verbInfo.index || (baseOf(w) && !seenVerb && !PRONOUN[w])){
+      var to = i+1;
+      var phrasal = {get:["up"],put:["on"],take:["off"],turn:["on","off"],wake:["up"],stand:["up"],sit:["down"],go:["out","back"],come:["back"],grow:["up"],give:["up"],look:["up"]};
+      if(phrasal[baseOf(w)] && phrasal[baseOf(w)].indexOf(lower[to])!==-1) to++;
+      var vja = lookupWord(words[i]) || w;
+      if(to>i+1 && lower[i+1]==="up" && baseOf(w)==="get") vja = "起きる";
+      if(to>i+1 && lower[i+1]==="off" && baseOf(w)==="take") vja = "脱ぐ";
+      if(to>i+1 && lower[i+1]==="on" && baseOf(w)==="put") vja = "身につける";
+      if(baseOf(w)==="get" && /^(cold|hot|warm|dark|bright|tired|hungry|angry|sick|better|worse)$/.test(lower[i+1]||"")) vja = "〜になってくる";
+      push(i,to,vja,"動き・動詞",true); seenVerb=true; i=to; continue;
+    }
+    if(PREP_ROLE[w] && !(w==="to" && baseOf(lower[i+1]||""))){
+      var j = i+1;
+      if(DET[lower[j]]) j++;
+      while(j<words.length && !PREP_ROLE[lower[j]] && !ADVERB[lower[j]] && !baseOf(lower[j]) && j<i+5) j++;
+      if(j===i+1) j=i+2;
+      var nounJa = chunkMeaning(words.slice(i+1,Math.min(j,words.length)));
+      var suffix = PREP_SUFFIX[w]||"";
+      if(w==="in" && /かばん|部屋|家|箱|冷蔵庫/.test(nounJa)) suffix = "の中に";
+      if(w==="on" && /机|テーブル|床|壁/.test(nounJa)) suffix = "の上に";
+      push(i,Math.min(j,words.length),nounJa+suffix,PREP_ROLE[w]); i=j; continue;
+    }
+    if(w==="to" && baseOf(lower[i+1]||"")){
+      push(i,i+2,(lookupWord(words[i+1])||words[i+1])+"ために・すること","目的"); i+=2; continue;
+    }
+    if(PRONOUN[w]){
+      push(i,i+1,(lookupWord(words[i])||w), seenVerb?"誰を・誰に":(w==="it"?"何が":"誰が")); i++; continue;
+    }
+    if(DET[w]){
+      var k = i+1;
+      while(k<words.length && !PREP_ROLE[lower[k]] && !ADVERB[lower[k]] && !baseOf(lower[k]) && !(DET[lower[k]] && k>i+1) && k<i+4) k++;
+      if(k===i+1) k=i+2;
+      k = Math.min(k,words.length);
+      if(seenVerb && k<words.length && baseOf(lower[k]) && !AUX[lower[k]]){
+        /* my heart beat のような「名詞＋動詞」のカタマリ */
+        var nounJa2 = chunkMeaning(words.slice(i,k)).split("・").pop();
+        push(i,k+1,nounJa2+"が"+(lookupWord(words[k])||words[k])+"のを","何を"); i=k+1; continue;
+      }
+      var timeChunk = /^(every (day|morning|night|week|month|year)|last (night|week|month|year)|next (week|month|year))$/i.test(words.slice(i,k).join(" "));
+      push(i,k,chunkMeaning(words.slice(i,k)), timeChunk?"いつ・頻度":(seenVerb?"何を":"何が")); i=k; continue;
+    }
+    if(ADVERB[w]){
+      push(i,i+1,lookupWord(words[i])||w,ADVERB[w]); i++; continue;
+    }
+    if(w==="and"||w==="but"||w==="or"||w==="because"||w==="if"){
+      push(i,i+1,lookupWord(words[i])||w,"つなぎ"); i++; continue;
+    }
+    /* 形容詞・名詞など単独 */
+    var isAdj = /^(good|bad|big|small|new|old|young|hot|cold|warm|cool|happy|sad|angry|tired|busy|free|easy|difficult|hard|fast|slow|beautiful|pretty|nice|kind|strong|weak|hungry|thirsty|sick|healthy|safe|dangerous|important|famous|popular|interesting|fun|delicious|sweet|clean|dirty|long|short|high|low|early|late|right|ready|glad|afraid|proud|surprised|excited|interested|careful|quiet|loud|dark|bright|heavy|full|empty|open|closed|broken)$/.test(w);
+    push(i,i+1,lookupWord(words[i])||words[i], isAdj?"どんな状態":(seenVerb?"何を":"何が")); i++;
+  }
+  return parts;
+}
+/* ================= Tatoeba文から場面イラストを自動生成 ================= */
+var NOUN_ICON = {
+  rain:"rain",snow:"snow",sun:"sun",moon:"moon",star:"star",coffee:"coffee",tea:"coffee",water:"water",milk:"milk",juice:"water",beer:"coffee",wine:"coffee",
+  rice:"rice",bread:"bread",cake:"cake",apple:"apple",banana:"apple",orange:"apple",egg:"egg",fish:"fish",food:"rice",breakfast:"breakfast",lunch:"breakfast",dinner:"breakfast",meat:"rice",fruit:"apple",
+  school:"school",teacher:"woman",student:"child",book:"book",letter:"letter",phone:"phone",computer:"computer",camera:"camera",picture:"camera",photo:"camera",music:"music",song:"music",movie:"camera",game:"ball",money:"money",bag:"backpack",hat:"hat",shoe:"shoe",shoes:"shoe",coat:"coat",shirt:"coat",dress:"coat",glasses:"glasses",umbrella:"umbrella",present:"gift",gift:"gift",question:"question",pen:"pen",pencil:"pen",paper:"letter",key:"key",door:"door",desk:"desk",table:"desk",chair:"chair",bed:"bed",fridge:"fridge",
+  home:"house",house:"house",room:"door",garden:"flower",shop:"shopbag",store:"shopbag",market:"cart",hospital:"hospital",office:"office",library:"library",park:"tree",sea:"sea",beach:"beach",mountain:"mountain",river:"sea",lake:"sea",forest:"tree",tree:"tree",flower:"flower",city:"office",town:"house",station:"station",road:"signpost",street:"signpost",car:"car",bus:"bus",train:"train",bicycle:"car",bike:"car",plane:"train",ship:"sea",dog:"dog",cat:"cat",bird:"cat",horse:"dog",
+  heart:"heart",head:"headache",hair:"hairwoman",hand:"hand",hands:"handsup",eye:"happy",eyes:"happy",face:"happy",foot:"foot",feet:"foot",
+  mother:"woman",sister:"woman",girl:"woman",woman:"woman",father:"man",brother:"man",boy:"child",man:"man",baby:"child",child:"child",children:"child",friend:"person",family:"person",people:"person",
+  clock:"clock",watch:"clock",time:"clock",morning:"sun",night:"moon",evening:"sun",birthday:"cake",party:"cake",holiday:"beach",trip:"backpack",ball:"ball",fire:"fire",tokyo:"tower",japan:"tower"
+};
+function sceneForSentence(en, verbBase){
+  var words = en.toLowerCase().replace(/[^a-z\s']/g," ").split(/\s+/).filter(Boolean);
+  var has = function(w){ return words.indexOf(w)!==-1; };
+  if(has("heart")) return {special:"heart"};
+  if(has("cold") && (verbBase==="get"||verbBase==="be"||has("getting"))) return {special:"cold",tone:"cold"};
+  if(has("rain")||verbBase==="rain") return {l:"rain",r:"umbrella"};
+  if(has("snow")||verbBase==="snow") return {l:"snow",r:"person",tone:"cold"};
+  if(has("headache")||(has("head")&&has("hurt"))) return {special:"single",l:"headache"};
+  if(has("sick")||has("ill")) return {special:"single",l:"sick",badge:"thermometer"};
+  if(verbBase==="sleep"||has("bed")&&verbBase==="go") return {special:"single",l:"bed",badge:"moon",tone:"night"};
+  if(has("happy")||has("glad")) return {l:"person",r:"happy",badge:"sun"};
+  if(has("sad")||has("cry")||verbBase==="cry") return {l:"person",r:"sad"};
+  if(has("hot")) return {l:"sun",r:"person",badge:"fire"};
+  if(verbBase==="run") return {l:"run",r:"tree"};
+  if(verbBase==="swim") return {special:"single",l:"swim",badge:"sun"};
+  var nouns = [];
+  words.forEach(function(w){
+    var key = w.replace(/'s$/,"");
+    var icon = NOUN_ICON[key] || NOUN_ICON[key.replace(/s$/,"")];
+    if(icon && nouns.indexOf(icon)===-1) nouns.push(icon);
+  });
+  var subjectIcon = "person";
+  if(has("she")||has("mother")||has("sister")||has("girl")||has("woman")) subjectIcon = "woman";
+  else if(has("he")||has("father")||has("brother")||has("man")) subjectIcon = "man";
+  else if(has("child")||has("boy")||has("baby")) subjectIcon = "child";
+  var firstNounAtStart = nouns.length && NOUN_ICON[words[0]]===nouns[0] || (words[1] && NOUN_ICON[words[1]]===nouns[0] && DET[words[0]]);
+  var obj = nouns.filter(function(n){ return n!==subjectIcon; })[0];
+  var obj2 = nouns.filter(function(n){ return n!==subjectIcon && n!==obj; })[0];
+  if(["get","receive","buy","find","take"].indexOf(verbBase)!==-1 && obj){
+    return {l:obj,r:subjectIcon,badge:obj2};
+  }
+  if(verbBase==="put" && obj){
+    return {l:obj,r:obj2||"desk",a:"down"};
+  }
+  if(["eat","drink"].indexOf(verbBase)!==-1){
+    return {l:obj||"rice",r:subjectIcon};
+  }
+  if(["speak","talk","say","tell","ask","answer","call"].indexOf(verbBase)!==-1 && !obj){
+    return {special:"talk"};
+  }
+  if(["think","know","remember","forget","understand","believe","hope","wish","dream"].indexOf(verbBase)!==-1 && !obj){
+    return {special:"think",r:"bulb"};
+  }
+  if(firstNounAtStart && obj2){
+    return {l:nouns[0],r:obj2};
+  }
+  if(obj){
+    var spec = {l:subjectIcon,r:obj};
+    if(obj2) spec.badge = obj2;
+    if(["love","like"].indexOf(verbBase)!==-1) spec.badge = "heart";
+    return spec;
+  }
+  if(["go","come","walk","travel","leave","arrive","return"].indexOf(verbBase)!==-1){
+    return {l:subjectIcon,r:"signpost"};
+  }
+  if(["see","look","watch","read","listen","hear"].indexOf(verbBase)!==-1){
+    return {l:subjectIcon,r:"book"};
+  }
+  return {special:"talk"};
+}
+/* ================= 長押しツールチップ（辞書APIで必ず意味を表示） =================
+   内蔵辞書にない単語は、裏側で無料APIを順に呼び出して具体的な日本語訳を取得する。
+   1) MyMemory Translation API（英和翻訳）
+   2) Google翻訳の辞書候補（MyMemoryの上限警告・カタカナ訳だけのときの補完）
+   3) どちらも取れない場合のみ Free Dictionary API の簡単な英語の類義語
+   取得した日本語訳はセッション内キャッシュに入れ、パーツ分解でも使う。 */
+var tipTimer = null, tipEl = null, tipWord = null;
+var dictCache = {}, dictPending = {};
+var SYNONYM_FALLBACK = {personality:"character", split:"divide", curious:"interested", environment:"surroundings"};
+function cleanWord(w){ return (w||"").replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,""); }
+function isJapanese(s){ return !!s && /[぀-ヿ㐀-鿿]/.test(s); }
+function isKatakanaOnly(s){ return !!s && /^[゠-ヿー・\s]+$/.test(s.trim()); }
+function fetchJson(url, ms){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms||4500) : null;
+  return fetch(url, ctrl ? {signal:ctrl.signal} : undefined).then(function(r){
+    if(timer) clearTimeout(timer);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }, function(err){ if(timer) clearTimeout(timer); throw err; });
+}
+function fetchMyMemory(word){
+  var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(word) + "&langpair=en%7Cja";
+  return fetchJson(url).then(function(data){
+    var text = data && data.responseData && data.responseData.translatedText;
+    var status = data && parseInt(data.responseStatus,10);
+    if(!text || (status && status!==200)) throw new Error("mymemory status");
+    text = String(text).trim();
+    /* 上限警告などの英文メッセージを訳として表示しない */
+    if(!isJapanese(text) || /MYMEMORY WARNING|QUERY LENGTH|INVALID|PLEASE SELECT/i.test(text)) throw new Error("mymemory text");
+    if(text.toLowerCase()===word.toLowerCase()) throw new Error("mymemory same");
+    return text.replace(/[。.]$/,"");
+  });
+}
+function fetchGoogleDict(word){
+  var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ja&dt=t&dt=bd&q=" + encodeURIComponent(word);
+  return fetchJson(url).then(function(data){
+    var main = data && data[0] && data[0][0] && data[0][0][0];
+    var result = [];
+    if(isJapanese(main) && !isKatakanaOnly(main)) result.push(String(main).trim());
+    /* 品詞ごとの辞書候補から、元の単語に対応する訳を順に拾う（例: personality→人格・個性・性格） */
+    var lists = ((data && data[1]) || []).map(function(pos){
+      return ((pos && pos[2]) || []).filter(function(d){
+        if(!d || !isJapanese(d[0]) || isKatakanaOnly(d[0])) return false;
+        var back = (d[1] || []).slice(0,3);
+        return back.indexOf(word)!==-1 || back.indexOf(word.toLowerCase())!==-1;
+      }).map(function(d){ return String(d[0]).trim(); });
+    });
+    for(var i=0; result.length<3; i++){
+      var added = false;
+      for(var j=0;j<lists.length && result.length<3;j++){
+        var cand = lists[j][i];
+        if(cand && result.indexOf(cand)===-1){ result.push(cand); added = true; }
+      }
+      if(!added && i>8) break;
+      if(lists.every(function(l){ return i>=l.length; })) break;
+    }
+    if(result.length) return result.join("・");
+    if(isJapanese(main)) return String(main).trim(); /* カタカナ訳しかない場合の最終候補 */
+    throw new Error("google dict empty");
+  });
+}
+function synonymCandidates(word){
+  var list = [word], b = baseOf(word);
+  if(b && list.indexOf(b)===-1) list.push(b);
+  [/ies$/,/ing$/,/ed$/,/es$/,/s$/].forEach(function(re){
+    if(re.test(word)){
+      var stem = word.replace(re, re.source==="ies$" ? "y" : "");
+      [stem, stem+"e", stem.slice(0,-1)].forEach(function(c){
+        if(c.length>2 && list.indexOf(c)===-1) list.push(c);
+      });
+    }
+  });
+  return list;
+}
+function fetchSynonym(word){
+  var cands = synonymCandidates(word);
+  function tryAt(idx){
+    if(idx>=cands.length) throw new Error("no synonym");
+    var url = "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(cands[idx]);
+    return fetchJson(url).then(function(data){
+      var syn = null, def = null;
+      (data || []).forEach(function(entry){
+        ((entry && entry.meanings) || []).forEach(function(m){
+          (m.synonyms || []).forEach(function(s){ if(!syn && s && s.toLowerCase()!==word) syn = s; });
+          ((m.definitions) || []).forEach(function(d){
+            (d.synonyms || []).forEach(function(s){ if(!syn && s && s.toLowerCase()!==word) syn = s; });
+            if(!def && d.definition) def = d.definition;
+          });
+        });
+      });
+      if(syn) return syn;
+      if(def) return def.length>72 ? def.slice(0,72).replace(/\s+\S*$/,"")+"…" : def;
+      return tryAt(idx+1);
+    }, function(){ return tryAt(idx+1); });
+  }
+  return tryAt(0);
+}
+/* 単語の意味を必ず文字列で返す（日本語訳→類義語→通信エラーの案内） */
+function fetchMeaning(rawWord){
+  var word = cleanWord(rawWord), key = word.toLowerCase();
+  if(!word) return Promise.resolve("");
+  if(dictCache[key]) return Promise.resolve(dictCache[key]);
+  var local = lookupWord(word);
+  if(local){ dictCache[key] = local; return Promise.resolve(local); }
+  if(dictPending[key]) return dictPending[key];
+  var katakanaFallback = null;
+  var p = fetchMyMemory(key).then(function(text){
+    if(isKatakanaOnly(text)){ katakanaFallback = text; throw new Error("katakana only"); }
+    return text;
+  }).catch(function(){
+    return fetchGoogleDict(key).then(function(text){
+      if(isKatakanaOnly(text) && katakanaFallback) return katakanaFallback;
+      return text;
+    });
+  }).then(function(text){
+    dictCache[key] = text;
+    delete dictPending[key];
+    return text;
+  }).catch(function(){
+    if(katakanaFallback){ dictCache[key] = katakanaFallback; delete dictPending[key]; return katakanaFallback; }
+    return fetchSynonym(key).then(function(syn){
+      delete dictPending[key];
+      return syn;
+    }).catch(function(){
+      delete dictPending[key];
+      return SYNONYM_FALLBACK[key] || "通信エラーで取得できませんでした。もう一度長押ししてね";
+    });
+  });
+  dictPending[key] = p;
+  return p;
+}
+/* 問題の単語のうち内蔵辞書にないものを先読みしておく（長押しで即表示するため） */
+function prefetchDictionary(words){
+  var seen = {}, count = 0;
+  (words || []).forEach(function(w){
+    var word = cleanWord(w), key = word.toLowerCase();
+    if(!word || seen[key] || count>=4) return;
+    seen[key] = 1;
+    if(!lookupWord(word)){ count++; fetchMeaning(word); }
+  });
+}
+function renderTip(el, word, meaning){
+  var tip = $("tip");
+  tip.innerHTML = '<span class="w"></span> ＝ <span class="m"></span>';
+  tip.querySelector(".w").textContent = word;
+  tip.querySelector(".m").textContent = meaning;
+  var r = el.getBoundingClientRect();
+  tip.classList.add("show");
+  var half = tip.offsetWidth/2 + 8;
+  tip.style.left = Math.max(half, Math.min(window.innerWidth-half, r.left + r.width/2)) + "px";
+  if(r.top - tip.offsetHeight - 14 < 8){
+    tip.classList.add("below");
+    tip.style.top = (r.bottom + 10) + "px";
+  }else{
+    tip.classList.remove("below");
+    tip.style.top = (r.top - 10) + "px";
+  }
+}
+function showTip(el, word){
+  var clean = cleanWord(word) || word, key = clean.toLowerCase();
+  tipEl = el; tipWord = key;
+  var ja = lookupWord(clean);
+  if(ja){ renderTip(el, word, ja); return; }
+  renderTip(el, word, "調べています…");
+  fetchMeaning(clean).then(function(meaning){
+    if(tipEl===el && tipWord===key && $("tip").classList.contains("show")){
+      renderTip(el, word, meaning);
+    }
+  });
+}
+function hideTip(){
+  $("tip").classList.remove("show");
+  clearTimeout(tipTimer);
+  tipEl = null; tipWord = null;
+}
+function bindLongPress(el, word){
+  var suppressUntil = 0;
+  el.addEventListener("contextmenu", function(ev){ ev.preventDefault(); });
+  el.addEventListener("pointerdown", function(){
+    fetchMeaning(word); /* 長押し判定の間に辞書API取得を始めておく */
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(function(){
+      showTip(el, word);
+      suppressUntil = Date.now() + 600;
+      el.dataset.suppress = "1";
+    }, 450);
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(function(type){
+    el.addEventListener(type, function(){
+      clearTimeout(tipTimer);
+      if($("tip").classList.contains("show")){
+        setTimeout(hideTip, 60);
+        setTimeout(function(){ delete el.dataset.suppress; }, 650);
+      }
+    });
+  });
+  /* PC：ホバーでも表示 */
+  el.addEventListener("pointerenter", function(ev){
+    if(ev.pointerType !== "mouse") return;
+    fetchMeaning(word);
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(function(){ showTip(el, word); }, 550);
+  });
+  el.addEventListener("pointerleave", function(ev){
+    if(ev.pointerType === "mouse") hideTip();
+  });
+}
+function clickSuppressed(el){
+  if(el.dataset && el.dataset.suppress){ delete el.dataset.suppress; hideTip(); return true; }
+  return false;
+}
+
+function $(id){return document.getElementById(id);}
+QUESTIONS.forEach(function(q,i){ q.scene = SCENES[i]; q.parts = parseParts(PARTS_BUILTIN[i]); });
+var state = {
+  q:null, words:[], built:[], tiles:[], target:3, startAt:0, timerId:null,
+  finished:false, verb:null, score:0, streak:0, muted:false, lastIdx:-1, fetchedPool:[]
+};
+
+/* ================= 音声（Web Speech API / en-US） =================
+   環境によっては speechSynthesis が存在しても無音のままになる
+   （アプリ内WebViewや音声データ未搭載の端末など）ため、
+   再生が始まらなかった場合は音声ファイル再生に自動で切り替える。 */
+var speakSeq = 0;          /* 古い読み上げ要求を無効化するための番号 */
+var currentUtterance = null;
+var fallbackAudio = null;
+var toastTimer = null;
+
+function showToast(text){
+  var t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 4000);
+}
+function stopFallback(){
+  if(fallbackAudio){ try{ fallbackAudio.pause(); }catch(e){} fallbackAudio = null; }
+}
+function playFallback(text, seq){
+  if(seq !== speakSeq || state.muted) return;
+  stopFallback();
+  var a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=" + encodeURIComponent(text));
+  fallbackAudio = a;
+  var failed = function(){
+    if(seq === speakSeq) showToast("音声を再生できませんでした。端末の音量と消音スイッチを確認して、もう一度試してください。");
+  };
+  a.onerror = failed;
+  try{
+    var p = a.play();
+    if(p && p.catch) p.catch(failed);
+  }catch(e){ failed(); }
+}
+function pickVoice(){
+  var voices = [];
+  try{ voices = window.speechSynthesis.getVoices() || []; }catch(e){}
+  var i, lang;
+  for(i=0;i<voices.length;i++){
+    lang = (voices[i].lang || "").replace("_","-").toLowerCase();
+    if(lang.indexOf("en-us")===0) return voices[i];
+  }
+  for(i=0;i<voices.length;i++){
+    lang = (voices[i].lang || "").replace("_","-").toLowerCase();
+    if(lang.indexOf("en")===0) return voices[i];
+  }
+  return null;
+}
+function speak(text){
+  if(state.muted || !text) return;
+  var seq = ++speakSeq;
+  stopFallback();
+  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
+    playFallback(text, seq);
+    return;
+  }
+  var synth = window.speechSynthesis;
+  var started = false;
+  function doSpeak(){
+    if(seq !== speakSeq || state.muted) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 0.95; u.volume = 1; u.pitch = 1;
+    var v = pickVoice();
+    if(v){ u.voice = v; u.lang = v.lang; }
+    u.onstart = function(){ started = true; };
+    u.onerror = function(ev){
+      if(seq !== speakSeq || started) return;
+      var err = ev && ev.error;
+      if(err === "interrupted" || err === "canceled") return;
+      playFallback(text, seq);
+    };
+    currentUtterance = u; /* 再生中にGCされて途切れるのを防ぐ */
+    try{ synth.speak(u); }
+    catch(e){ playFallback(text, seq); return; }
+    try{ synth.resume(); }catch(e){} /* 一時停止状態で固まるChrome対策 */
+    /* 無音のまま再生が始まらない環境では音声ファイル再生に切り替える */
+    setTimeout(function(){
+      if(seq !== speakSeq || started) return;
+      if(synth.speaking || synth.pending){ started = true; return; }
+      playFallback(text, seq);
+    }, 700);
+  }
+  if(synth.speaking || synth.pending){
+    /* cancel()直後のspeak()が捨てられるブラウザがあるため少し待つ。
+       何も再生していないときはcancelせず、タップ直後にそのまま再生する
+       （iOSではユーザー操作直後の呼び出しでないと無音になる）。 */
+    try{ synth.cancel(); }catch(e){}
+    setTimeout(doSpeak, 80);
+  }else{
+    doSpeak();
+  }
+}
+if("speechSynthesis" in window){
+  window.speechSynthesis.getVoices(); /* 音声リストの読み込みを開始しておく */
+  if(window.speechSynthesis.addEventListener){
+    window.speechSynthesis.addEventListener("voiceschanged", function(){
+      window.speechSynthesis.getVoices();
+    });
+  }
+}
+
+/* ================= 出題 ================= */
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+
+function startQuestion(q, srcLabel){
+  state.q = q; state.finished = false; state.counted = false; state.built = [];
+  state.words = q.en.split(/\s+/).filter(Boolean);
+  var lower = state.words.map(function(w){return w.toLowerCase();});
+  var dummies = shuffle(DUMMY_POOL.filter(function(d){ return lower.indexOf(d)===-1; })).slice(0,2);
+  state.tiles = shuffle(state.words.concat(dummies)).map(function(w,i){ return {word:w, id:i, used:false}; });
+  /* タイルの数だけでなく文字数も見て、長い単語が多い問題でもイラストと余白を詰める */
+  var tileChars = state.tiles.reduce(function(n,t){ return n + t.word.length; }, 0);
+  $("app").className = "app" + ((state.tiles.length>=9 || tileChars>=44) ? " dense" : (state.tiles.length>=7 || tileChars>=34) ? " compact" : "");
+  prefetchDictionary(state.words);
+  state.verb = findVerb(state.words, q.verb || null);
+  $("verbTag").textContent = state.verb.word.toLowerCase();
+  $("srcTag").textContent = srcLabel;
+  $("jpText").textContent = q.jp;
+  $("sceneSvg").innerHTML = renderScene(q.scene || sceneForSentence(q.en, state.verb.base));
+  hideTip();
+  $("msg").textContent = ""; $("msg").className = "msg";
+  hideSheet(); renderBuilt(); renderTiles(); startTimer();
+}
+function nextBuiltin(){
+  var idx;
+  do{ idx = Math.floor(Math.random()*QUESTIONS.length); }while(idx===state.lastIdx && QUESTIONS.length>1);
+  state.lastIdx = idx;
+  startQuestion(QUESTIONS[idx], "内蔵30問");
+}
+
+/* ================= タイマー ================= */
+function startTimer(){
+  stopTimer(); state.startAt = performance.now(); tick();
+  state.timerId = setInterval(tick, 50);
+}
+function stopTimer(){ if(state.timerId){ clearInterval(state.timerId); state.timerId=null; } }
+function elapsed(){ return (performance.now()-state.startAt)/1000; }
+function tick(){
+  var e = elapsed(), clock = $("clock"), fill = $("barFill");
+  if(state.target>0){
+    var over = e > state.target;
+    clock.innerHTML = (over ? "+"+(e-state.target).toFixed(1) : e.toFixed(1)) + "<small>秒</small>";
+    clock.className = "clock" + (over ? " over" : "");
+    fill.style.width = Math.max(0, 100 - (e/state.target)*100) + "%";
+    fill.className = over ? "over" : "";
+  }else{
+    clock.innerHTML = e.toFixed(1) + "<small>秒</small>";
+    clock.className = "clock"; fill.style.width = "100%"; fill.className = "";
+  }
+}
+
+/* ================= 組み立て ================= */
+function renderBuilt(){
+  var box = $("built"); box.innerHTML = "";
+  if(state.built.length===0){
+    var p = document.createElement("span"); p.className="placeholder";
+    p.textContent = "下の単語をタップして英文を作ろう";
+    box.appendChild(p); return;
+  }
+  state.built.forEach(function(tile, i){
+    var b = document.createElement("button");
+    b.textContent = tile.word;
+    bindLongPress(b, tile.word);
+    b.onclick = function(){ if(clickSuppressed(b)) return; removeFrom(i); };
+    box.appendChild(b);
+  });
+}
+function renderTiles(){
+  var box = $("tiles"); box.innerHTML = "";
+  state.tiles.forEach(function(tile){
+    var b = document.createElement("button");
+    b.className = "tile" + (tile.used ? " used" : "");
+    b.textContent = tile.word;
+    bindLongPress(b, tile.word);
+    b.onclick = function(){ if(clickSuppressed(b)) return; hideTip(); pickTile(tile); };
+    box.appendChild(b);
+  });
+}
+function pickTile(tile){
+  if(state.finished || tile.used) return;
+  tile.used = true; state.built.push(tile);
+  speak(tile.word);
+  renderBuilt(); renderTiles();
+  if(state.built.length === state.words.length) judge();
+}
+function reopenIfFinished(){
+  if(!state.finished) return;
+  state.finished = false;
+  hideSheet();
+  startTimer();
+}
+function removeFrom(i){
+  reopenIfFinished();
+  state.built.splice(i).forEach(function(t){ t.used=false; });
+  $("msg").textContent=""; $("msg").className="msg";
+  renderBuilt(); renderTiles();
+}
+/* 「← 1つ戻す」：最後に選んだ単語を取り消して選択肢に戻す */
+function undoLast(){
+  hideTip();
+  if(state.built.length===0){
+    $("msg").textContent = "まだ単語が選ばれていません";
+    $("msg").className = "msg good";
+    var box = $("built"); box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+    return;
+  }
+  reopenIfFinished();
+  var tile = state.built.pop();
+  tile.used = false;
+  $("msg").textContent = ""; $("msg").className = "msg";
+  renderBuilt(); renderTiles();
+}
+function judge(){
+  var made = state.built.map(function(t){return t.word;}).join(" ");
+  if(made === state.q.en){
+    finish(true);
+  }else{
+    state.streak = 0; updateScore();
+    $("msg").textContent = "惜しい！単語をタップして戻して、直してみよう";
+    $("msg").className = "msg";
+    var box = $("built"); box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+  }
+}
+function sentenceText(){ return state.q.en + (state.q.q ? "?" : "."); }
+function finish(correct){
+  state.finished = true; stopTimer();
+  var e = elapsed();
+  if(correct && !state.counted){ state.score++; state.streak++; state.counted = true; }
+  else if(!correct){ state.streak = 0; }
+  updateScore();
+  var over = state.target>0 && e>state.target;
+  $("verdict").innerHTML = correct
+    ? "🎉 正解！ <span class='time"+(over?" over":"")+"'>"+e.toFixed(1)+"秒"+(over?"（目標オーバー）":"")+"</span>"
+    : "答えはこちら";
+  var ans = $("answerText"); ans.innerHTML = "";
+  state.words.forEach(function(w, i){
+    var sp = document.createElement("span");
+    sp.className = "aw" + (state.verb && i===state.verb.index ? " verb" : "");
+    sp.textContent = w;
+    bindLongPress(sp, w);
+    ans.appendChild(sp);
+    ans.appendChild(document.createTextNode(i===state.words.length-1 ? (state.q.q ? "?" : ".") : " "));
+  });
+  $("answerJp").textContent = state.q.jp;
+  var parts = state.q.parts || autoParts(state.words, state.verb);
+  var pb = $("partsBox"); pb.innerHTML = "<h3>パーツ分解（意味のカタマリ）</h3>";
+  parts.forEach(function(pt){
+    var row = document.createElement("div"); row.className = "part";
+    var en = document.createElement("span"); en.className = "en" + (pt.verb ? " verb" : ""); en.textContent = "[ " + pt.en + " ]";
+    var eq = document.createElement("span"); eq.className = "eq"; eq.textContent = "＝";
+    var ja = document.createElement("span"); ja.className = "ja"; ja.textContent = pt.ja;
+    var role = document.createElement("span"); role.className = "role"; role.textContent = pt.role;
+    row.appendChild(en); row.appendChild(eq); row.appendChild(ja); row.appendChild(role);
+    pb.appendChild(row);
+  });
+  var base = state.verb ? state.verb.base : state.q.verb;
+  if(CORE[base]){
+    $("coreText").innerHTML = CORE[base];
+  }else{
+    var vja = VERB_INFO[base] || lookupWord(state.verb.word) || "";
+    var core = $("coreText"); core.innerHTML = "";
+    var bEl = document.createElement("b");
+    bEl.textContent = state.verb.word.toLowerCase() + (base!==state.verb.word.toLowerCase() ? "（" + base + "）" : "") + (vja ? "＝" + vja : "");
+    core.appendChild(bEl);
+    core.appendChild(document.createTextNode("：この文の中心の動き。イラストの場面とセットで、" + state.verb.word.toLowerCase() + " の動きをイメージして声に出そう。"));
+  }
+  $("sheet").classList.add("show"); $("scrim").classList.add("show");
+  speak(sentenceText());
+}
+function hideSheet(){ $("sheet").classList.remove("show"); $("scrim").classList.remove("show"); hideTip(); }
+function updateScore(){ $("score").textContent = state.score; $("streak").textContent = state.streak; }
+
+/* ================= Tatoeba API から新しい問題を取得 ================= */
+function usableSentence(item){
+  if(!item || !item.text || !item.translations || !item.translations.length) return null;
+  var jp = null;
+  for(var i=0;i<item.translations.length;i++){
+    if(item.translations[i].lang==="jpn" && item.translations[i].text){ jp = item.translations[i].text; break; }
+  }
+  if(!jp) return null;
+  var text = item.text.trim();
+  if(!/^[A-Za-z][A-Za-z\s',!?-]*[.?!]?$/.test(text)) return null;
+  var isQ = /\?$/.test(text);
+  var en = text.replace(/[.?!]+$/,"").replace(/,/g,"").replace(/\s+/g," ").trim();
+  var words = en.split(/\s+/);
+  if(words.length<3 || words.length>6) return null; /* 長い文はタイルが増えて見切れるため6語まで */
+  if(words.some(function(w){ return w.length>11; })) return null;
+  /* 固有名詞だらけ・略語っぽい文は避ける（文頭以外の大文字が多いもの） */
+  var caps = words.slice(1).filter(function(w){ return /^[A-Z]/.test(w); }).length;
+  if(caps>=2) return null;
+  var fv = findVerb(en.split(/\s+/), null);
+  return {verb:fv.base, jp:jp, en:en, q:isQ, scene:sceneForSentence(en, fv.base)};
+}
+function fetchNewQuestions(){
+  var btn = $("fetchBtn");
+  btn.disabled = true; btn.textContent = "⏳ 取得中…";
+  var url = "https://api.tatoeba.org/unstable/sentences?lang=eng&trans%3Alang=jpn&sort=random&limit=30";
+  fetch(url).then(function(r){
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(data){
+    var pool = (data.data||[]).map(usableSentence).filter(Boolean);
+    if(pool.length===0) throw new Error("empty");
+    /* 基本動詞入りで短い文を優先（中学生レベルに寄せる） */
+    pool.sort(function(a,b){
+      var sa = (CORE[a.verb]?0:10) + a.en.split(/\s+/).length;
+      var sb = (CORE[b.verb]?0:10) + b.en.split(/\s+/).length;
+      return sa - sb;
+    });
+    state.fetchedPool = pool;
+    startQuestion(state.fetchedPool.shift(), "Tatoebaから取得");
+  }).catch(function(){
+    $("msg").textContent = "取得できませんでした。もう一度押してみてね";
+    $("msg").className = "msg";
+  }).then(function(){
+    btn.disabled = false; btn.textContent = "🌐 新しい問題を取得";
+  });
+}
+
+/* ================= HTMLファイルとして保存（ブラウザで使う用） ================= */
+function downloadHtml(){
+  var clone = document.documentElement.cloneNode(true);
+  ["tiles","built","sceneSvg","partsBox","answerText"].forEach(function(id){
+    var el = clone.querySelector("#"+id); if(el) el.innerHTML = "";
+  });
+  var sheet = clone.querySelector("#sheet"); if(sheet) sheet.classList.remove("show");
+  var scrim = clone.querySelector("#scrim"); if(scrim) scrim.classList.remove("show");
+  var toast = clone.querySelector("#toast"); if(toast){ toast.classList.remove("show"); toast.textContent = ""; }
+  var tip = clone.querySelector("#tip"); if(tip){ tip.classList.remove("show"); tip.innerHTML = ""; }
+  var html = "<!doctype html>\n" + clone.outerHTML;
+  var blob = new Blob([html], {type:"text/html;charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "3秒イメージ英会話トレーナー.html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  $("msg").textContent = "HTMLを保存しました。ブラウザで開いて使えます";
+  $("msg").className = "msg good";
+}
+
+/* ================= 操作 ================= */
+$("seg").addEventListener("click", function(ev){
+  var b = ev.target.closest("button"); if(!b) return;
+  Array.prototype.forEach.call(this.children, function(x){ x.classList.remove("on"); });
+  b.classList.add("on");
+  state.target = parseInt(b.getAttribute("data-sec"),10);
+  if(!state.finished) startTimer();
+});
+$("listenBtn").onclick = function(){ speak(sentenceText()); };
+$("listenBtn2").onclick = function(){ speak(sentenceText()); };
+$("fetchBtn").onclick = fetchNewQuestions;
+$("dlBtn").onclick = downloadHtml;
+$("undoBtn").addEventListener("click", undoLast);
+$("giveupBtn").onclick = function(){ if(!state.finished) finish(false); };
+$("skipBtn").onclick = function(){ nextBuiltin(); };
+$("nextBtn").onclick = function(){
+  if(state.fetchedPool.length) startQuestion(state.fetchedPool.shift(), "Tatoebaから取得");
+  else nextBuiltin();
+};
+$("scrim").onclick = hideSheet;
+$("muteBtn").onclick = function(){
+  state.muted = !state.muted;
+  this.textContent = state.muted ? "🔇" : "🔊";
+  if(state.muted){
+    speakSeq++; stopFallback();
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+};
+
+nextBuiltin();
+</script>
+</body>
+</html>
